@@ -19,7 +19,8 @@ from tools.transforms import Options
 from tools.views import MAX_INPUT_CHARS
 
 PAYLOADS = json.loads((Path(__file__).parent / "worst_case_inputs.json").read_text(encoding="utf-8"))
-# Generous, so slow CI machines don't fail; the quadratic cases took minutes.
+# Processor time, not clock time: other programs on a busy machine must not fail the test, and a slow
+# pattern is pure processor work. Generous for slow CI machines; the quadratic cases took minutes.
 BUDGET_SECONDS = 2.0
 
 
@@ -42,11 +43,11 @@ class WorstCaseTimingTests(SimpleTestCase):
             text = fill(unit)
             for label, options in CONFIGS.items():
                 with self.subTest(input=name, options=label):
-                    start = time.perf_counter()
+                    start = time.process_time()
                     transforms.apply(text, options)
                     transforms.stats(text)
                     transforms.details(text)
-                    self.assertLess(time.perf_counter() - start, BUDGET_SECONDS)
+                    self.assertLess(time.process_time() - start, BUDGET_SECONDS)
 
 
 class FindReplaceGrowthTests(SimpleTestCase):
