@@ -36,6 +36,8 @@
 - Copy and Download right after typing in a very long text give the new result, not the old one.
 - Text typed before the page finished loading is no longer treated as the example.
 - With JavaScript off, line breaks count once towards the limit and blank first lines stay.
+- With JavaScript off, a post over 4 MB gets the "too long" message instead of a "connection reset"
+  page.
 - Copy and Download say why there is nothing to copy when the result is empty or too long.
 - Paraphrase with AI says that the model is getting ready after the download, instead of looking
   stuck, and explains a lost connection. The keyboard focus stays on its buttons.

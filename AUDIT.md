@@ -59,6 +59,7 @@ No finding is critical: nothing leaked, stored or uploaded a visitor's text.
 | B-10 | Low | `static/js/app.js:241` | Opening two files quickly could show the first one | Only the last file counts | Fixed |
 | B-11 | Low | `static/js/app.js:187` | "Paste some text first" was shown when the result was empty or refused as too long | Say the real reason | Fixed |
 | B-12 | Low | `static/js/app.js:297` | The AI status stayed at "253 MB of 253 MB" for over a minute while the model started, and a lost connection showed "Failed to fetch" | "Getting the AI model ready…", and a plain message | Fixed |
+| B-13 | Medium | `tools/views.py:151` | Without JavaScript, a post over 4 MB showed the browser's "connection reset" page 10 times out of 10 under Gunicorn, because the server answered without reading the post | Read the rest (up to 20 MB) before answering | Fixed: the message arrives 10 times out of 10 |
 
 ### Interface and accessibility
 

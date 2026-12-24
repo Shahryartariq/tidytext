@@ -174,7 +174,7 @@ Run `make` on its own to see this list in your terminal.
 ## Testing and quality
 
 ```bash
-make test    # 75 Python tests + 196 JavaScript tests (168 shared cases, worst-case timing)
+make test    # 76 Python tests + 196 JavaScript tests (168 shared cases, worst-case timing)
 make compare # 5,000 random texts, cleaned in Python and JavaScript
 make lint    # Ruff: style, bugs and security rules
 make check   # Django production checks (HTTPS, HSTS, secret key, ...)

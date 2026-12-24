@@ -213,6 +213,16 @@ describe("without JavaScript", () => {
     assert.equal(big.status(), 413);
     assert.match(await big.text(), /too long/);
 
+    // The same from the form itself: the message must arrive, not a "connection reset" page.
+    await noJs.goto(`${BASE}/`);
+    await noJs.evaluate(() => {
+      const box = document.querySelector("textarea[name=text]");
+      box.removeAttribute("maxlength");
+      box.value = "a".repeat(5_000_000);
+    });
+    await Promise.all([noJs.waitForNavigation(), noJs.click("[data-submit]")]);
+    assert.match(await noJs.textContent(".form-error"), /too long/);
+
     const exploding = await noJs.request.post(`${BASE}/`, {
       form: { text: "a".repeat(100_000), find: "a", replace: "b".repeat(1000) },
     });

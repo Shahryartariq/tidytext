@@ -1,12 +1,13 @@
 import json
 import re
+from unittest.mock import patch
 
 from django.conf import settings
 from django.test import RequestFactory, SimpleTestCase, override_settings
 from django.urls import reverse
 
 from tools.catalog import TOOLS
-from tools.views import MAX_INPUT_CHARS, server_error
+from tools.views import MAX_INPUT_CHARS, server_error, tool_page
 
 
 class PageTests(SimpleTestCase):
@@ -144,6 +145,19 @@ class FormFallbackTests(SimpleTestCase):
             response = self.client.post("/", {"text": "a" * 5000})
         self.assertContains(response, "That text is too long", status_code=413)
         self.assertContains(response, "data-tool", status_code=413)
+
+    def test_the_rest_of_an_oversized_post_is_read_before_the_answer(self):
+        # Closing a connection with unread data resets it, and the browser never shows the message.
+        def unread(size):
+            request = RequestFactory().post("/", {"text": "a" * size})
+            request.site_url = "http://testserver"
+            self.assertEqual(tool_page(request).status_code, 413)
+            return len(request.environ["wsgi.input"])
+
+        with self.settings(DATA_UPLOAD_MAX_MEMORY_SIZE=1000):
+            self.assertEqual(unread(500_000), 0)
+            with patch("tools.views.MAX_DISCARDED_BYTES", 100_000):
+                self.assertGreater(unread(500_000), 300_000, "a huge post must not be read to the end")
 
     def test_non_latin_text_at_the_limit_fits_the_upload_cap(self):
         # 200,000 Urdu letters are about 2.4 MB once the browser URL-encodes them.
