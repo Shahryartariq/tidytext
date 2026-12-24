@@ -99,7 +99,7 @@ No finding is critical: nothing leaked, stored or uploaded a visitor's text.
 | F-01 | Low | The sitemap has no "last changed" dates | Won't fix: there are no true dates to give, and search engines ignore false ones |
 | F-02 | Low | Removing punctuation turns "1,234.50" into "123450" | Won't fix: it is what the option says |
 | F-03 | Low | The scripts are not minified | Won't fix: they are small when compressed, and a build step would cost more than it saves |
-| F-04 | Low | Lighthouse on a simulated phone doesn't finish on the PC used for this audit ("no navigation start") | Deferred: not measured. Desktop is measured |
+| F-04 | Low | Lighthouse on a simulated phone mostly fails on the PC used for this audit ("no navigation start"). The runs that finished scored 88 before, and 74 and 96 after, too uneven to compare | Measured directly instead, 15 loads each with the processor slowed 4 times: the page is blocked for 221 ms on the home page (265 before) and 206 ms on the paraphrasing page (191 before), so no real change. The longer phrase rules add about 45 ms of script time at that speed. Desktop still scores 100 |
 
 ## Missing features
 
