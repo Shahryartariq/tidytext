@@ -20,6 +20,8 @@ const open = async (path) => {
   errors.length = 0;
   await page.goto(BASE + path, { waitUntil: "networkidle" });
 };
+// Windows hands back \r\n for every line break on the clipboard.
+const clipboard = async () => (await page.evaluate(() => navigator.clipboard.readText())).replaceAll("\r\n", "\n");
 const typeInto = (text) => page.fill("[data-input]", text);
 
 before(async () => {
@@ -86,12 +88,12 @@ describe("getting text in and out", () => {
   test("copy and Ctrl+Enter put the clean text on the clipboard", async () => {
     await open("/");
     await page.click('[data-action="copy"]');
-    assert.equal(await page.evaluate(() => navigator.clipboard.readText()), await out());
+    assert.equal(await clipboard(), await out());
     assert.equal((await page.textContent('[data-action="copy"]')).trim(), "Copied");
     await page.evaluate(() => navigator.clipboard.writeText(""));
     await page.focus("[data-input]");
     await page.keyboard.press("Control+Enter");
-    assert.equal(await page.evaluate(() => navigator.clipboard.readText()), await out());
+    assert.equal(await clipboard(), await out());
   });
 
   test("open file, drop file and download", async () => {
