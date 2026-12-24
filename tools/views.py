@@ -150,7 +150,8 @@ def tool_page(request: HttpRequest, slug: str = "") -> HttpResponse:
         # never stored or logged.
         try:
             options = _options_from_post(request)
-            text = request.POST.get("text", "")
+            # Browsers post a line break as \r\n but count it as one character in the box.
+            text = transforms.normalize_newlines(request.POST.get("text", ""))
         except (RequestDataTooBig, TooManyFieldsSent):
             # The body is over the upload limit: answer with the form and a clear message
             # instead of Django's bare "Bad Request" page.

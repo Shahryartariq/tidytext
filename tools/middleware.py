@@ -11,8 +11,6 @@ PERMISSIONS_POLICY = ", ".join(
         "microphone",
         "payment",
         "usb",
-        "interest-cohort",
-        "browsing-topics",
     )
 )
 

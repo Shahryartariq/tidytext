@@ -36,7 +36,7 @@
       <div class="opt-list opt-radios" role="radiogroup" aria-label="Line breaks">
         {% for value, label, hint in line_break_choices %}
         <label class="opt" title="{{ hint }}">
-          <input type="radio" name="line_breaks" value="{{ value }}"{% if options.line_breaks == value %} checked{% endif %}>
+          <input type="radio" name="line_breaks" value="{{ value }}"{% if options.line_breaks == value %} checked{% endif %} title="{{ hint }}">
           <span>{{ label }}</span>
         </label>
         {% endfor %}
@@ -45,7 +45,7 @@
       <div class="opt-list">
         {% for value, label, hint in choices %}
         <label class="opt" title="{{ hint }}">
-          <input type="checkbox" name="flags" value="{{ value }}"{% if value in options.flags %} checked{% endif %}>
+          <input type="checkbox" name="flags" value="{{ value }}"{% if value in options.flags %} checked{% endif %} title="{{ hint }}">
           <span>{{ label }}</span>
         </label>
         {% endfor %}
@@ -108,7 +108,7 @@
         </div>
       </div>
       <textarea id="input" name="text" spellcheck="false" autocomplete="off" autocapitalize="off"
-        maxlength="{{ max_chars }}" placeholder="Paste or type your text here, or drop a .txt file" data-input>{{ text }}</textarea>
+        maxlength="{{ max_chars }}" placeholder="Paste or type your text here, or drop a .txt file" data-input>{{ text|textarea }}</textarea>
       <p class="pane-foot" data-stats="before">
         <span>{% include "tools/_delta.html" with label="character" a=before.characters b=before.characters %}</span>
         <span>{% include "tools/_delta.html" with label="word" a=before.words b=before.words %}</span>
@@ -127,7 +127,7 @@
           <button class="button button-primary copy js-only" type="button" data-action="copy" title="Copy the clean text (Ctrl+Enter)" aria-keyshortcuts="Control+Enter Meta+Enter">Copy</button>
         </div>
       </div>
-      <textarea id="output" readonly spellcheck="false" placeholder="Your clean text appears here" data-output>{{ output }}</textarea>
+      <textarea id="output" readonly spellcheck="false" placeholder="Your clean text appears here" data-output>{{ output|textarea }}</textarea>
       <p class="pane-foot changes" data-stats="after" aria-live="polite">
         {% if after %}
         {% if output == text and not options.is_noop %}

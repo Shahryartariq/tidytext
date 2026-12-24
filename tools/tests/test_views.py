@@ -1,11 +1,12 @@
 import json
 import re
 
-from django.test import SimpleTestCase, override_settings
+from django.conf import settings
+from django.test import RequestFactory, SimpleTestCase, override_settings
 from django.urls import reverse
 
 from tools.catalog import TOOLS
-from tools.views import MAX_INPUT_CHARS
+from tools.views import MAX_INPUT_CHARS, server_error
 
 
 class PageTests(SimpleTestCase):
@@ -51,6 +52,24 @@ class PageTests(SimpleTestCase):
         response = self.client.get("/does-not-exist/")
         self.assertEqual(response.status_code, 404)
         self.assertContains(response, "This page doesn't exist", status_code=404)
+
+    def test_the_404_page_names_no_canonical_address(self):
+        # It would point search engines and link previews at a page that doesn't exist.
+        response = self.client.get("/does-not-exist/")
+        self.assertNotContains(response, 'rel="canonical"', status_code=404)
+        self.assertNotContains(response, 'property="og:url"', status_code=404)
+
+    def test_the_error_page_loads_this_deploys_stylesheet(self):
+        # Static files are cached for a year, so an address without the build id shows an old copy.
+        response = server_error(RequestFactory().get("/"))
+        self.assertEqual(response.status_code, 500)
+        self.assertIn(f"css/app.css?v={settings.BUILD_ID}", response.content.decode())
+
+    def test_option_hints_describe_the_control_itself(self):
+        html = self.client.get("/").content.decode()
+        for hint in ("Zero-width spaces and soft hyphens", "Every line break becomes a space"):
+            with self.subTest(hint):
+                self.assertRegex(html, f'<input [^>]*title="{hint}"')
 
     def test_robots_and_sitemap(self):
         robots = self.client.get("/robots.txt")
@@ -107,6 +126,19 @@ class FormFallbackTests(SimpleTestCase):
         response = self.client.post("/", {"text": "a" * (MAX_INPUT_CHARS + 1)})
         self.assertContains(response, "That text is too long", status_code=413)
 
+    def test_line_breaks_count_once_towards_the_limit(self):
+        # Browsers post every line break as two characters (\r\n), but count it as one in the box.
+        text = "abc\r\n" * (MAX_INPUT_CHARS // 4)
+        response = self.client.post("/", {"text": text, "line_breaks": "keep"})
+        self.assertEqual(response.status_code, 200)
+        self.assertNotIn("\r", response.content.decode())
+
+    def test_blank_first_lines_survive(self):
+        # A browser drops the first line break after <textarea>, so an extra one has to be there.
+        response = self.client.post("/", {"text": "\nhello", "case": "upper"})
+        self.assertContains(response, ">\n\nhello</textarea>")
+        self.assertContains(response, ">\n\nHELLO</textarea>")
+
     def test_body_over_the_upload_limit_gets_the_form_with_a_message(self):
         with self.settings(DATA_UPLOAD_MAX_MEMORY_SIZE=1000):
             response = self.client.post("/", {"text": "a" * 5000})
@@ -145,6 +177,9 @@ class SecurityHeaderTests(SimpleTestCase):
         self.assertEqual(response["Referrer-Policy"], "strict-origin-when-cross-origin")
         self.assertEqual(response["Cross-Origin-Opener-Policy"], "same-origin")
         self.assertIn("camera=()", response["Permissions-Policy"])
+        # Names browsers don't know put a warning in every visitor's console.
+        self.assertNotIn("interest-cohort", response["Permissions-Policy"])
+        self.assertNotIn("browsing-topics", response["Permissions-Policy"])
 
     def test_pages_set_no_cookies_and_are_cacheable(self):
         response = self.client.get("/remove-extra-spaces/")

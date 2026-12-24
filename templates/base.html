@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block title %}{{ app_name }}{% endblock %}</title>
   <meta name="description" content="{% block description %}Clean up messy text: fix line breaks, extra spaces and letter case. Free, instant and private.{% endblock %}">
-  <link rel="canonical" href="{{ canonical_url }}">
+  {% block canonical %}<link rel="canonical" href="{{ canonical_url }}">{% endblock %}
   <meta name="robots" content="{% block robots %}index, follow{% endblock %}">
   <meta name="color-scheme" content="light dark">
   <meta name="theme-color" content="#FFFFFF" media="(prefers-color-scheme: light)">
@@ -15,7 +15,7 @@
   <meta property="og:site_name" content="{{ app_name }}">
   <meta property="og:title" content="{% block og_title %}{{ app_name }}{% endblock %}">
   <meta property="og:description" content="{% block og_description %}Clean up text copied from PDFs, emails and web pages. Free, and your text stays in your browser.{% endblock %}">
-  <meta property="og:url" content="{{ canonical_url }}">
+  {% block og_url %}<meta property="og:url" content="{{ canonical_url }}">{% endblock %}
   <meta property="og:image" content="{{ site_url }}{% asset 'img/og-image.png' %}">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
