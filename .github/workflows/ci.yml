@@ -33,6 +33,7 @@ jobs:
       - run: make install PYTHON=python
       - run: make lint
       - run: make test
+      - run: make compare
       - run: make check
       - name: Audit dependencies for known vulnerabilities
         run: make audit

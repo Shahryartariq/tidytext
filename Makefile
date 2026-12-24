@@ -100,6 +100,10 @@ test-py: ## Run the Python tests
 test-js: ## Run the JavaScript tests (Node 20+)
 	node --test "tests/js/*.test.mjs"
 
+.PHONY: compare
+compare: ## Clean random texts in Python and JavaScript and compare (SEED=1 N=5000)
+	@set -o pipefail; $(PY) scripts/random_cases.py $(or $(SEED),1) $(or $(N),5000) | node scripts/compare_rules.mjs
+
 .PHONY: e2e
 e2e: ## Run the browser flow tests against a running server (TIDYTEXT_URL, default :8000)
 	npm run e2e
@@ -124,7 +128,7 @@ check: ## Run Django's production deployment checks
 	  $(PY) manage.py check --deploy --fail-level WARNING
 
 .PHONY: ci
-ci: lint test check audit ## Lint, tests, deploy checks and dependency audit (CI also runs e2e)
+ci: lint test compare check audit ## Lint, tests, deploy checks and dependency audit (CI also runs e2e)
 
 ##@ Docker
 
