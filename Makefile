@@ -19,9 +19,12 @@ ifeq ($(OS),Windows_NT)
   endif
   BIN    := $(VENV)/Scripts
   EXE    := .exe
+  # Gunicorn needs a Unix system.
+  SERVE   = $(VENV)/Scripts/python.exe manage.py runserver $(PORT) --noreload
   PYTHON ?= $(firstword $(foreach p,py python3.14 python3.13 python3.12,$(if $(shell command -v $(p) 2>/dev/null),$(p))) python)
 else
   BIN    := $(VENV)/bin
+  SERVE   = $(VENV)/bin/gunicorn tidytext.wsgi:application --config gunicorn.conf.py
   PYTHON ?= python3
 endif
 PY     := $(BIN)/python$(EXE)
@@ -29,6 +32,9 @@ PORT   ?= 8000
 IMAGE  ?= tidytext
 TAG    ?= latest
 GIT_SHA := $(shell git rev-parse --short HEAD 2>/dev/null || echo local)
+
+# Runs before `dev` and `serve`: takes the variables in .env, if there is one.
+LOAD_ENV := set -a; if [ -f .env ]; then . <(tr -d '\r' < .env); fi; set +a
 
 # Settings used by tests and checks (production-like, throwaway key).
 TEST_ENV := DJANGO_SECRET_KEY=test-only-key DJANGO_DEBUG=0
@@ -62,12 +68,16 @@ secret: ## Print a new random DJANGO_SECRET_KEY
 
 .PHONY: dev
 dev: ## Run the development server with auto-reload (http://localhost:8000)
-	DJANGO_DEBUG=1 $(PY) manage.py runserver $(PORT)
+	@$(LOAD_ENV); DJANGO_DEBUG=1 DJANGO_SECURE_SSL_REDIRECT=0 $(PY) manage.py runserver $(PORT)
 
 .PHONY: serve
-serve: ## Run like production locally, with Gunicorn
-	$(PY) manage.py collectstatic --noinput >/dev/null
-	DJANGO_DEBUG=0 $(BIN)/gunicorn tidytext.wsgi:application --config gunicorn.conf.py
+serve: ## Run like production locally, with Gunicorn (Django's own server on Windows)
+	@$(LOAD_ENV); \
+	export DJANGO_DEBUG=0 DJANGO_SECURE_SSL_REDIRECT=0 PORT=$(PORT); \
+	export DJANGO_SECRET_KEY="$${DJANGO_SECRET_KEY:-$$($(PY) -c 'import secrets; print(secrets.token_urlsafe(50))')}"; \
+	$(PY) manage.py collectstatic --noinput >/dev/null && \
+	echo "TidyText is on http://localhost:$(PORT)" && \
+	$(SERVE)
 
 .PHONY: cases
 cases: ## Regenerate the shared test cases from scripts/case_inputs.json
