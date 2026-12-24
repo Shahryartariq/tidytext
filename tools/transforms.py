@@ -34,26 +34,52 @@ MAX_FIND_CHARS = 1000
 # it stops instead of building a result that would exhaust the server's or the browser's memory.
 MAX_OUTPUT_CHARS = 1_000_000
 
-# Zero-width space/joiners, word joiner, byte-order mark, soft hyphen.
-INVISIBLE_CHARS = "".join(map(chr, (0x200B, 0x200C, 0x200D, 0x2060, 0xFEFF, 0x00AD)))
+# Never visible and never needed: zero-width space, word joiner and invisible operators, byte-order
+# mark, soft hyphen, Mongolian vowel separator, and the direction overrides and isolates that come
+# along with phone numbers copied from chat and contact apps.
+INVISIBLE_CHARS = "\u200b\u2060-\u2064\ufeff\u00ad\u180e\u202a-\u202e\u2066-\u2069"
+# Zero-width joiners hold emoji such as "woman technologist" together and shape letters in Persian,
+# Urdu, Hindi and other scripts, so they stay between two of these characters.
+_JOINED = (
+    "\u0600-\u0eff\u1000-\u109f\u1780-\u18af\ufb50-\ufdff\ufe70-\ufefc"
+    "\ufe0f\u2190-\u2bff\U0001f000-\U0001faff"
+)
+# Left-to-right and right-to-left marks place punctuation in right-to-left text, so they stay there.
+_RTL = "\u0590-\u08ff\ufb1d-\ufdff\ufe70-\ufefc"
 # One explicit whitespace set, identical in the JavaScript port, so counts always match.
 WHITESPACE = " \t\n\f\v\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000"
 
-_INVISIBLE = re.compile(f"[{INVISIBLE_CHARS}]")
+# The same set as plain characters, for str.strip(). Bare strip() and \s would also match control
+# characters that JavaScript's trim() and \s leave alone (and the other way round for U+FEFF).
+_STRIP = " \t\n\f\v\u00a0\u1680\u2028\u2029\u202f\u205f\u3000" + "".join(map(chr, range(0x2000, 0x200B)))
+
 _NEWLINES = re.compile(r"\r\n|\r")
-_BLANK_LINE = re.compile(r"\n[ \t\u00a0]*\n")
-_HORIZONTAL_SPACE = re.compile(r"[ \t\u00a0]+")
+_BLANK_LINE = re.compile(f"\n[{WHITESPACE.replace(chr(10), '')}]*\n")
+# Every width of space except the ideographic one (U+3000), which Chinese and Japanese text uses.
+_HORIZONTAL_SPACE = re.compile("[ \t\u00a0\u2000-\u200a\u202f\u205f]+")
+_INVISIBLE = re.compile(
+    f"[{INVISIBLE_CHARS}]|(?<![{_JOINED}])[\u200c\u200d]|[\u200c\u200d](?![{_JOINED}])"
+    f"|(?<![{_RTL}])[\u200e\u200f](?![{_RTL}])"
+)
 _WORD = re.compile(f"[^{WHITESPACE}]+")
 _NON_SPACE = re.compile(f"[^{WHITESPACE}]")
+# Letters, plus numerals such as ½ and Ⅷ (Unicode categories L, Nl and No).
 _LETTER = r"[^\W\d_]"
-_TITLE_START = re.compile(rf"""(^|[\s\-/(\[{{"“‘])({_LETTER})""")
+_TITLE_START = re.compile(rf"""(^|[{WHITESPACE}\-/(\[{{"“‘])({_LETTER})""")
 # A sentence starts after a line break or after . ! ? and a space. The letter after a line break
 # is optional so that a long run of blank lines is consumed in one match: without that, every
 # line break in the run would rescan the rest of it (quadratic time on hostile input).
-_SENTENCE_START = re.compile(rf"""(\n[\s"'“‘(]*)({_LETTER})?|([.!?]["'”’)]*\s+["'“‘(]*)({_LETTER})""")
-_PRONOUN_I = re.compile(rf"(?<!{_LETTER})i(?!{_LETTER}|\.e\.)")
-_SENTENCE_END = re.compile(r"""[.!?]+(?=[\s"'”’)]|$)""")
-_HYPHEN_BREAK = re.compile(rf"({_LETTER})-[ \t]*\n[ \t]*({_LETTER})")
+_SENTENCE_START = re.compile(
+    rf"""(\n[{WHITESPACE}"'“‘(]*)({_LETTER})?|([.!?]["'”’)]*[{WHITESPACE}]+["'“‘(]*)({_LETTER})"""
+)
+# The word "I", but not the i in i5, i18n, i/o, -i, i-th, snake_i or i.e.
+_PRONOUN_I = re.compile(rf"(?<!{_LETTER})(?<![\d_-])i(?!{_LETTER}|[\d_/-]|\.e\.)")
+_SENTENCE_END = re.compile(rf"""[.!?]+(?=[{WHITESPACE}"'”’)]|\Z)""")
+# PDFs split words with a plain hyphen, a soft hyphen or a Unicode hyphen.
+_HYPHEN_BREAK = re.compile(rf"({_LETTER})[-\u00ad\u2010][ \t]*\n[ \t]*({_LETTER})")
+# Dashes, slashes and dots that stand between two words without spaces: removing them would glue
+# the words together ("fast—and" → "fastand").
+_WORD_JOINT = re.compile(r"(?<=[^\W_])(?:[\u2013-\u2015\u2026/]+|\.{2,})(?=[^\W_])")
 _ESCAPES = re.compile(r"\\(n|t|\\)")
 _QUOTES = str.maketrans(
     {
@@ -75,15 +101,70 @@ _QUOTES = str.maketrans(
 # Tags stop at the next "<" as well as ">", so text full of unclosed "<a" can't make each one
 # rescan the rest of the text. Comments and script/style blocks are removed by a linear scan
 # (see strip_html) for the same reason.
-_HTML_BLOCK_OPEN = re.compile(r"<(script|style)\b[^<>]*>", re.IGNORECASE)
+# re.ASCII keeps IGNORECASE from also matching İ, ı, ſ and the Kelvin sign, as in JavaScript.
+_ANY_CASE = re.IGNORECASE | re.ASCII
+_HTML_BLOCK_OPEN = re.compile(r"<(script|style)\b[^<>]*>", _ANY_CASE)
 _HTML_BLOCK_CLOSE = {
-    "script": re.compile(r"</script\s*>", re.IGNORECASE),
-    "style": re.compile(r"</style\s*>", re.IGNORECASE),
+    "script": re.compile(f"</script[{WHITESPACE}]*>", _ANY_CASE),
+    "style": re.compile(f"</style[{WHITESPACE}]*>", _ANY_CASE),
 }
-_HTML_BREAK = re.compile(r"<br\s*/?>|</(?:p|div|li|h[1-6]|tr|blockquote|pre)\s*>", re.IGNORECASE)
+_HTML_BREAK = re.compile(
+    f"<br[{WHITESPACE}]*/?>|</(?:p|div|li|h[1-6]|tr|blockquote|pre|section|article|header|footer|dt|dd"
+    f"|figcaption|caption|title|option)[{WHITESPACE}]*>",
+    _ANY_CASE,
+)
+# Between two cells of a table row: a tab, so the text also pastes into a spreadsheet.
+_HTML_CELL = re.compile(f"</t[dh][{WHITESPACE}]*>[{WHITESPACE}]*(?=<t[dh][{WHITESPACE}>])", _ANY_CASE)
 _HTML_TAG = re.compile(r"</?[a-zA-Z][^<>]*>")
-_HTML_ENTITY = re.compile(r"&(#\d{1,7}|#x[0-9a-f]{1,6}|nbsp|amp|lt|gt|quot|apos);", re.IGNORECASE)
-_NAMED_ENTITIES = {"nbsp": "\u00a0", "amp": "&", "lt": "<", "gt": ">", "quot": '"', "apos": "'"}
+_NAMED_ENTITIES = {
+    "nbsp": "\u00a0",
+    "amp": "&",
+    "lt": "<",
+    "gt": ">",
+    "quot": '"',
+    "apos": "'",
+    "lsquo": "‘",
+    "rsquo": "’",
+    "sbquo": "‚",
+    "ldquo": "“",
+    "rdquo": "”",
+    "bdquo": "„",
+    "laquo": "«",
+    "raquo": "»",
+    "ndash": "–",
+    "mdash": "—",
+    "hellip": "…",
+    "bull": "•",
+    "middot": "·",
+    "copy": "©",
+    "reg": "®",
+    "trade": "™",
+    "deg": "°",
+    "times": "×",
+    "euro": "€",
+    "pound": "£",
+    "yen": "¥",
+    "cent": "¢",
+    "sect": "§",
+    "shy": "\u00ad",
+    "ensp": "\u2002",
+    "emsp": "\u2003",
+    "thinsp": "\u2009",
+}
+# &eacute; and friends: a letter plus one of these combining marks.
+_ACCENTS = {
+    "grave": "\u0300",
+    "acute": "\u0301",
+    "circ": "\u0302",
+    "tilde": "\u0303",
+    "uml": "\u0308",
+    "ring": "\u030a",
+    "cedil": "\u0327",
+}
+_HTML_ENTITY = re.compile(
+    rf"&(?:(#\d{{1,7}}|#x[0-9a-f]{{1,6}}|{'|'.join(_NAMED_ENTITIES)})|([a-z])({'|'.join(_ACCENTS)}));",
+    _ANY_CASE,
+)
 
 # Humanize: phrases that make text sound stiff or machine-written. Keys are lowercase with
 # straight apostrophes; they match any capitalisation and either apostrophe.
@@ -191,7 +272,11 @@ PLAIN_WORDS = {
     "intricate": "complex",
     "showcases": "shows",
     "showcasing": "showing",
-    "underscores": "shows",
+    "underscores the": "shows the",
+    "underscores that": "shows that",
+    "underscores how": "shows how",
+    "an intricate": "a complex",
+    "a breathtaking": "an amazing",
     "pivotal": "key",
     "vibrant": "lively",
     "breathtaking": "amazing",
@@ -268,6 +353,21 @@ SLIPS_BEFORE_WORD = {
 
 # Paraphrase: hand-checked rewrites that keep the meaning in any sentence. Whole phrases
 # where possible; single words only when they have one clear sense.
+_DETERMINERS = (
+    "the",
+    "these",
+    "those",
+    "this",
+    "my",
+    "your",
+    "his",
+    "her",
+    "its",
+    "our",
+    "their",
+    "them",
+    "us",
+)
 PARAPHRASES = {
     "is able to": "can",
     "are able to": "can",
@@ -297,7 +397,7 @@ PARAPHRASES = {
     "on a daily basis": "daily",
     "on a regular basis": "regularly",
     "as soon as possible": "right away",
-    "at the end of the day": "in the end",
+    "at the end of the day,": "in the end,",
     "in addition to": "besides",
     "as a result of": "because of",
     "as a result,": "because of this,",
@@ -342,7 +442,6 @@ PARAPHRASES = {
     "very angry": "furious",
     "very scared": "terrified",
     "very surprised": "amazed",
-    "purchase": "buy",
     "purchased": "bought",
     "purchasing": "buying",
     "assist": "help",
@@ -360,7 +459,18 @@ PARAPHRASES = {
     "additional": "extra",
     "frequently": "often",
     "occasionally": "sometimes",
-    "immediately": "right away",
+    "immediately after": "right after",
+    "immediately before": "right before",
+    "immediately following": "right after",
+    **{f"immediately{mark}": f"right away{mark}" for mark in ".,!?;:"},
+    # "a" or "an" follows the new word.
+    "a very good": "an excellent",
+    "a very important": "an essential",
+    "a very tired": "an exhausted",
+    "a very surprised": "an amazed",
+    "a frequently": "an often",
+    "a sufficient amount of": "enough",
+    "a sufficient number of": "enough",
     "inquire": "ask",
     "inquired": "asked",
     "regarding": "about",
@@ -373,13 +483,58 @@ PARAPHRASES = {
     "modified": "changed",
     "visualize": "picture",
     "residence": "home",
+    # "the majority of users" → "most users", but "the majority of the users" → "most of the users".
+    **{
+        f"{quantity} {word}": f"{short} {word}"
+        for quantity, short in (
+            ("the majority of", "most of"),
+            ("a large number of", "many of"),
+            ("a small number of", "a few of"),
+            ("a number of", "several of"),
+            ("a great deal of", "much of"),
+        )
+        for word in _DETERMINERS
+    },
+    # "purchase" is also a noun ("your purchase"), so it changes only where it must be a verb.
+    **{
+        f"{before} purchase": f"{before} buy"
+        for before in (
+            *("to", "can", "could", "will", "would", "should", "may", "might", "must"),
+            *("you", "we", "they", "not", "don't", "can't", "cannot", "won't"),
+        )
+    },
+    **{f"purchase {after}": f"buy {after}" for after in ("a", "an", "the", "it", "this", "these", "your")},
+    "is able to purchase": "can buy",
+    "are able to purchase": "can buy",
+    "was able to purchase": "could buy",
+    "were able to purchase": "could buy",
 }
+# Left exactly as they are, because a rule above would change what they mean.
+PARAPHRASE_KEEP = (
+    "not very",
+    "isn't very",
+    "aren't very",
+    "wasn't very",
+    "weren't very",
+    "never very",
+    "not a lot of",
+    "at the moment of",
+    "at the moment when",
+    "at the moment that",
+    "frequently asked",
+    "a frequently asked",
+    "a sufficient",
+    *(
+        f"{word} purchase"
+        for word in ("a", "the", "this", "your", "my", "our", "their", "his", "her", "each")
+    ),
+)
 
 # Fix grammar undoes those slips, and a few more.
 COMPARATIVES = (
     "more", "less", "rather", "other", "fewer", "better", "worse", "greater", "larger", "bigger",
     "smaller", "higher", "lower", "faster", "slower", "longer", "shorter", "older", "younger",
-    "easier", "harder", "cheaper", "stronger", "earlier", "later",
+    "easier", "harder", "cheaper", "stronger", "earlier",
 )  # fmt: skip
 GRAMMAR_FIXES = {
     "dont": "don't",
@@ -416,8 +571,18 @@ GRAMMAR_FIXES = {
     "loose weight": "lose weight",
     "to loose": "to lose",
     "will loose": "will lose",
-    "not loose": "not lose",
-    "never loose": "never lose",
+    "do not loose": "do not lose",
+    "does not loose": "does not lose",
+    "did not loose": "did not lose",
+    "will not loose": "will not lose",
+    "would not loose": "would not lose",
+    "could not loose": "could not lose",
+    "should not loose": "should not lose",
+    "can not loose": "can not lose",
+    "cannot loose": "cannot lose",
+    "will never loose": "will never lose",
+    "would never loose": "would never lose",
+    "can never loose": "can never lose",
     "can loose": "can lose",
     "could loose": "could lose",
     "might loose": "might lose",
@@ -445,10 +610,22 @@ GRAMMAR_FIXES = {
     "cope up with": "cope with",
     "return back": "return",
     "reply back": "reply",
+    "revert back to": "revert to",
     "revert back": "reply",
     "explain me": "explain to me",
-    **{f"{word} then": f"{word} than" for word in COMPARATIVES},
 }
+# Only before another word: "better then nothing", but not "Is it better then?".
+THAN_FIXES = {f"{word} then": f"{word} than" for word in COMPARATIVES}
+# Left exactly as they are, because a rule above would break them.
+GRAMMAR_KEEP = (
+    "could of course",
+    "would of course",
+    "should of course",
+    "must of course",
+    "might of course",
+    "to loose ends",
+    "due to loose",
+)
 # "your", "its" and "their" are right in "your car" but wrong in "your welcome", so these
 # change only before words that can't follow a possessive...
 SUBJECT_NEXT = (
@@ -470,52 +647,84 @@ CONTEXT_FIXES = {
     "its": ("it's", ("been", "raining", "time", "better", "worse")),
     "their": ("they're", ()),
 }
+
+
+def _any_case(text: str) -> str:
+    """A pattern for plain text in any capitals, with either apostrophe.
+
+    Not re.IGNORECASE: that also matches letters such as ſ and ı, which no table lists.
+    """
+    return "".join(
+        f"[{c.lower()}{c.upper()}]"
+        if c.isascii() and c.isalpha()
+        else "['\u2019]"
+        if c == "'"
+        else re.escape(c)
+        for c in text
+    )
+
+
+def _any_of(words) -> str:
+    return "|".join(map(_any_case, words))
+
+
 _CLAUSE_END = (
-    rf"[ \t]*(?:[.,!?;:)\n]|(?![\s\S]))|[ \t]+(?:at|with|for|now|too|enough|already|though)(?!{_LETTER})"
+    rf"[ \t]*(?:[.,!?;:)\n]|\Z)|[ \t]+(?:{_any_of(('at', 'with', 'for', 'now', 'too', 'enough', 'already'))}"
+    rf"|{_any_case('though')})(?!{_LETTER})"
 )
-# "since 2 years" (South Asian) and "for 2 years" (standard).
+# "since 2 years" (South Asian) and "for 2 years" (standard). "since 2 years ago" is left alone.
+_AMOUNTS = ("a", "an", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten")
 _DURATION = (
-    r"[ \t]+(?:[0-9]+|a|an|one|two|three|four|five|six|seven|eight|nine|ten|many|several)"
-    rf"[ \t]+(?:year|month|week|day|hour)s?(?!{_LETTER})"
+    rf"[ \t]+(?:[0-9]+|{_any_of((*_AMOUNTS, 'many', 'several'))})"
+    rf"[ \t]+(?:{_any_of(('year', 'month', 'week', 'day', 'hour'))})[sS]?(?!{_LETTER})"
+    rf"(?![ \t]+{_any_case('ago')})"
 )
 _PHRASE_SPACE = re.compile(r"[ \t]+")
 _EM_DASH = re.compile(r"(?<=[^ \t\n])[ \t]*\u2014[ \t]*(?=[^ \t\n])")
 
 
+def _word_start(patterns: dict[str, list[str]]) -> str:
+    """Match any pattern that starts a word. `patterns` maps a first letter to what can follow it.
+
+    Written as "one of the first letters, then the rest" so the regular expression engine can skip
+    to the next possible start at full speed, instead of trying every phrase at every character.
+    """
+    first = "".join(letter + letter.upper() for letter in patterns)
+    rest = "|".join(f"(?<=[{c}{c.upper()}])(?:{'|'.join(tails)})" for c, tails in patterns.items())
+    return f"[{first}](?<!{_LETTER}.)(?:{rest})"
+
+
 def _phrases(phrases, tail: str = "") -> re.Pattern:
-    """One case-insensitive pattern for whole phrases, longest first, any apostrophe and spacing."""
+    """One pattern for whole phrases, longest first, in any capitals, apostrophe and spacing."""
+    patterns: dict[str, list[str]] = {}
+    for phrase in sorted(phrases, key=len, reverse=True):
+        words = "[ \t]+".join(map(_any_case, phrase[1:].split(" ")))
+        patterns.setdefault(phrase[0], []).append(words)
+    return re.compile(f"{_word_start(patterns)}(?!{_LETTER}){tail}")
 
-    def pattern(phrase: str) -> str:
-        return "[ \t]+".join(re.escape(word).replace("'", "['\u2019]") for word in phrase.split(" "))
 
-    body = "|".join(pattern(p) for p in sorted(phrases, key=len, reverse=True))
-    return re.compile(f"(?<!{_LETTER})(?:{body})(?!{_LETTER}){tail}", re.IGNORECASE)
-
-
-_FILLER = _phrases(FILLER_PHRASES, "[ \t]+(.?)")
+_FILLER = _phrases(FILLER_PHRASES, r"[ \t]+([^\n]?)")
 _PLAIN = _phrases(PLAIN_WORDS)
 _CONTRACTIBLE = _phrases(CONTRACTIONS, f"(?=[ \t]+{_LETTER})")
 _SLIPS = _phrases(SLIPS)
-_SLIPS_BEFORE_WORD = _phrases(SLIPS_BEFORE_WORD, f"(?=[ \t]+(?!about(?!{_LETTER})){_LETTER})")
-_FOR_DURATION = re.compile(f"(?<!{_LETTER})for(?={_DURATION})", re.IGNORECASE)
-_PARAPHRASES = _phrases(PARAPHRASES)
-_GRAMMAR_FIXES = _phrases(GRAMMAR_FIXES)
-_SINCE_DURATION = re.compile(f"(?<!{_LETTER})since(?={_DURATION})", re.IGNORECASE)
+_SLIPS_BEFORE_WORD = _phrases(SLIPS_BEFORE_WORD, f"(?=[ \t]+(?!{_any_case('about')}(?!{_LETTER})){_LETTER})")
+_FOR_DURATION = _phrases(["for"], f"(?={_DURATION})")
+_PARAPHRASES = _phrases([*PARAPHRASES, *PARAPHRASE_KEEP])
+_GRAMMAR_FIXES = _phrases([*GRAMMAR_FIXES, *GRAMMAR_KEEP])
+_THAN_FIXES = _phrases(THAN_FIXES, r"(?=[ \t]+[^\W_])")
+_SINCE_DURATION = _phrases(["since"], f"(?={_DURATION})")
 
 
 def _context(word: str, extra_next: tuple[str, ...]) -> str:
-    nexts = "|".join(SUBJECT_NEXT + extra_next)
-    predicates = "|".join(PREDICATES)
-    before_to = "|".join(PREDICATES_BEFORE_TO)
     return (
-        f"{word}(?=[ \t]+(?:(?:{nexts})(?!{_LETTER})|(?:{predicates})(?:{_CLAUSE_END})"
-        f"|(?:{before_to})[ \t]+to(?!{_LETTER})))"
+        f"{_any_case(word[1:])}(?=[ \t]+(?:(?:{_any_of(SUBJECT_NEXT + extra_next)})(?!{_LETTER})"
+        f"|(?:{_any_of(PREDICATES)})(?:{_CLAUSE_END})"
+        f"|(?:{_any_of(PREDICATES_BEFORE_TO)})[ \t]+{_any_case('to')}(?!{_LETTER})))"
     )
 
 
 _CONTEXT_FIXES = re.compile(
-    f"(?<!{_LETTER})(?:{'|'.join(_context(w, extra) for w, (_, extra) in CONTEXT_FIXES.items())})",
-    re.IGNORECASE,
+    _word_start({word[0]: [_context(word, extra)] for word, (_, extra) in CONTEXT_FIXES.items()})
 )
 
 
@@ -585,6 +794,9 @@ def find_replace(text: str, find: str, replace: str) -> str:
 
 
 def _decode_entity(match: re.Match) -> str:
+    if match.group(1) is None:
+        letter = unicodedata.normalize("NFC", match.group(2) + _ACCENTS[match.group(3).lower()])
+        return letter if len(letter) == 1 else match.group(0)
     name = match.group(1).lower()
     if name in _NAMED_ENTITIES:
         return _NAMED_ENTITIES[name]
@@ -634,6 +846,7 @@ def strip_html(text: str) -> str:
     text = _strip_comments(text)
     text = _strip_blocks(text)
     text = _HTML_BREAK.sub("\n", text)
+    text = _HTML_CELL.sub("\t", text)
     text = _HTML_TAG.sub("", text)
     return _HTML_ENTITY.sub(_decode_entity, text)
 
@@ -649,10 +862,16 @@ def straighten_quotes(text: str) -> str:
 
 def fix_hyphenation(text: str) -> str:
     """Rejoin words split across lines with a hyphen, as PDFs do: "infor-\\nmation"."""
-    return _HYPHEN_BREAK.sub(lambda m: m.group(1) + m.group(2) if m.group(2).islower() else m.group(0), text)
+
+    def join(match: re.Match) -> str:
+        before, after = match.groups()
+        return before + after if after == after.lower() and after != after.upper() else match.group(0)
+
+    return _HYPHEN_BREAK.sub(join, text)
 
 
 def remove_punctuation(text: str) -> str:
+    text = _WORD_JOINT.sub(" ", text)
     return "".join(ch for ch in text if not unicodedata.category(ch).startswith("P"))
 
 
@@ -681,7 +900,10 @@ def _apostrophe(text: str) -> str:
 
 def _swap(pattern: re.Pattern, table: dict[str, str], text: str, apostrophe: str = "'") -> str:
     def replace(match: re.Match) -> str:
-        return _match_case(match.group(0), table[_phrase_key(match.group(0))]).replace("'", apostrophe)
+        found = match.group(0)
+        replacement = table.get(_phrase_key(found))
+        # Not in the table: one of the *_KEEP phrases.
+        return found if replacement is None else _match_case(found, replacement).replace("'", apostrophe)
 
     return pattern.sub(replace, text)
 
@@ -707,6 +929,7 @@ def fix_grammar(text: str) -> str:
     """Fix common slips: your good → you're good, dont → don't, better then → better than."""
     apostrophe = _apostrophe(text)
     text = _swap(_GRAMMAR_FIXES, GRAMMAR_FIXES, text, apostrophe)
+    text = _swap(_THAN_FIXES, THAN_FIXES, text)
     fixes = {word: replacement for word, (replacement, _) in CONTEXT_FIXES.items()}
     text = _swap(_CONTEXT_FIXES, fixes, text, apostrophe)
     text = _SINCE_DURATION.sub(lambda m: _match_case(m.group(0), "for"), text)
@@ -714,7 +937,7 @@ def fix_grammar(text: str) -> str:
 
 
 def _join_lines(text: str) -> str:
-    return " ".join(line.strip() for line in text.split("\n") if line.strip())
+    return " ".join(filter(None, (line.strip(_STRIP) for line in text.split("\n"))))
 
 
 def remove_line_breaks(text: str) -> str:
@@ -729,12 +952,12 @@ def join_paragraph_lines(text: str) -> str:
 
 
 def remove_empty_lines(text: str) -> str:
-    return "\n".join(line for line in text.split("\n") if line.strip())
+    return "\n".join(line for line in text.split("\n") if line.strip(_STRIP))
 
 
 def remove_extra_spaces(text: str) -> str:
     """Collapse runs of spaces/tabs to one space and trim each line. Keeps line breaks."""
-    return "\n".join(_HORIZONTAL_SPACE.sub(" ", line).strip() for line in text.split("\n"))
+    return "\n".join(_HORIZONTAL_SPACE.sub(" ", line).strip(_STRIP) for line in text.split("\n"))
 
 
 def remove_duplicate_lines(text: str) -> str:
@@ -742,7 +965,7 @@ def remove_duplicate_lines(text: str) -> str:
     seen: set[str] = set()
     kept = []
     for line in text.split("\n"):
-        if line.strip():
+        if line.strip(_STRIP):
             if line in seen:
                 continue
             seen.add(line)
@@ -762,8 +985,8 @@ def _sort_key(line: str) -> tuple[str, str, str]:
 def sort_lines(text: str, mode: str) -> str:
     """Sort lines alphabetically, ignoring case and accents. Blank lines move to the end."""
     lines = text.split("\n")
-    filled = sorted((line for line in lines if line.strip()), key=_sort_key, reverse=mode == "za")
-    blank = [line for line in lines if not line.strip()]
+    filled = sorted((line for line in lines if line.strip(_STRIP)), key=_sort_key, reverse=mode == "za")
+    blank = [line for line in lines if not line.strip(_STRIP)]
     return "\n".join(filled + blank)
 
 
@@ -798,12 +1021,13 @@ def apply(text: str, options: Options) -> str:
     text = find_replace(text, options.find, options.replace)
     if "strip_html" in flags:
         text = strip_html(text)
+    # Before the invisible characters go: a soft hyphen at the end of a line marks a split word.
+    if "fix_hyphenation" in flags:
+        text = fix_hyphenation(text)
     if "remove_invisible" in flags:
         text = remove_invisible(text)
     if "straighten_quotes" in flags:
         text = straighten_quotes(text)
-    if "fix_hyphenation" in flags:
-        text = fix_hyphenation(text)
     if "fix_grammar" in flags:
         text = fix_grammar(text)
     if "paraphrase" in flags:
@@ -865,7 +1089,7 @@ def details(text: str) -> Details:
     text = normalize_newlines(text)
     words = len(_WORD.findall(text))
     sentences = sum(1 for part in _SENTENCE_END.split(text) if any(ch.isalnum() for ch in part))
-    paragraphs = sum(1 for part in _BLANK_LINE.split(text) if part.strip())
+    paragraphs = sum(1 for part in _BLANK_LINE.split(text) if part.strip(_STRIP))
     return Details(
         characters_no_spaces=len(_NON_SPACE.findall(text)),
         sentences=sentences,

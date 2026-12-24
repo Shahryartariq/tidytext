@@ -1,0 +1,1091 @@
+[
+ {
+  "name": "invisible keeps joined emoji: 👩\u200d💻 coder",
+  "options": {
+   "flags": [
+    "remove_invisible"
+   ]
+  },
+  "input": "👩\u200d💻 coder",
+  "expected": "👩\u200d💻 coder"
+ },
+ {
+  "name": "invisible keeps joined emoji: 👨\u200d👩\u200d👧",
+  "options": {
+   "flags": [
+    "remove_invisible"
+   ]
+  },
+  "input": "👨\u200d👩\u200d👧",
+  "expected": "👨\u200d👩\u200d👧"
+ },
+ {
+  "name": "invisible keeps joined emoji: 🏳️\u200d🌈",
+  "options": {
+   "flags": [
+    "remove_invisible"
+   ]
+  },
+  "input": "🏳️\u200d🌈",
+  "expected": "🏳️\u200d🌈"
+ },
+ {
+  "name": "invisible keeps joined emoji: 🤷🏽\u200d♂️",
+  "options": {
+   "flags": [
+    "remove_invisible"
+   ]
+  },
+  "input": "🤷🏽\u200d♂️",
+  "expected": "🤷🏽\u200d♂️"
+ },
+ {
+  "name": "invisible keeps Persian and Hindi joiners: می\u200cخواهم",
+  "options": {
+   "flags": [
+    "remove_invisible"
+   ]
+  },
+  "input": "می\u200cخواهم",
+  "expected": "می\u200cخواهم"
+ },
+ {
+  "name": "invisible keeps Persian and Hindi joiners: क्\u200dष",
+  "options": {
+   "flags": [
+    "remove_invisible"
+   ]
+  },
+  "input": "क्\u200dष",
+  "expected": "क्\u200dष"
+ },
+ {
+  "name": "invisible removes joiners between Latin letters: pass\u200dword\u200c!",
+  "options": {
+   "flags": [
+    "remove_invisible"
+   ]
+  },
+  "input": "pass\u200dword\u200c!",
+  "expected": "password!"
+ },
+ {
+  "name": "invisible removes joiners between Latin letters: \u200da\u200c",
+  "options": {
+   "flags": [
+    "remove_invisible"
+   ]
+  },
+  "input": "\u200da\u200c",
+  "expected": "a"
+ },
+ {
+  "name": "invisible removes direction marks: \u202a+92 300 1234567\u202c",
+  "options": {
+   "flags": [
+    "remove_invisible"
+   ]
+  },
+  "input": "\u202a+92 300 1234567\u202c",
+  "expected": "+92 300 1234567"
+ },
+ {
+  "name": "invisible removes direction marks: a\u2066b\u2069 \u200ec\u200f",
+  "options": {
+   "flags": [
+    "remove_invisible"
+   ]
+  },
+  "input": "a\u2066b\u2069 \u200ec\u200f",
+  "expected": "ab c"
+ },
+ {
+  "name": "invisible removes direction marks: x\u2061y\u180e",
+  "options": {
+   "flags": [
+    "remove_invisible"
+   ]
+  },
+  "input": "x\u2061y\u180e",
+  "expected": "xy"
+ },
+ {
+  "name": "invisible keeps right-to-left marks in Urdu: سلام\u200f!",
+  "options": {
+   "flags": [
+    "remove_invisible"
+   ]
+  },
+  "input": "سلام\u200f!",
+  "expected": "سلام\u200f!"
+ },
+ {
+  "name": "PDF soft hyphens: infor\u00ad⏎mation",
+  "options": {
+   "line_breaks": "paragraphs",
+   "flags": [
+    "remove_extra_spaces",
+    "remove_invisible",
+    "fix_hyphenation"
+   ]
+  },
+  "input": "infor\u00ad\nmation",
+  "expected": "information"
+ },
+ {
+  "name": "PDF soft hyphens: infor‐⏎mation",
+  "options": {
+   "line_breaks": "paragraphs",
+   "flags": [
+    "remove_extra_spaces",
+    "remove_invisible",
+    "fix_hyphenation"
+   ]
+  },
+  "input": "infor‐\nmation",
+  "expected": "information"
+ },
+ {
+  "name": "PDF soft hyphens: soft\u00adhyphen",
+  "options": {
+   "line_breaks": "paragraphs",
+   "flags": [
+    "remove_extra_spaces",
+    "remove_invisible",
+    "fix_hyphenation"
+   ]
+  },
+  "input": "soft\u00adhyphen",
+  "expected": "softhyphen"
+ },
+ {
+  "name": "extra spaces of every width: a\u2003\u2003b\u202f\u202fc\u2009 d",
+  "options": {
+   "flags": [
+    "remove_extra_spaces"
+   ]
+  },
+  "input": "a\u2003\u2003b\u202f\u202fc\u2009 d",
+  "expected": "a b c d"
+ },
+ {
+  "name": "extra spaces of every width: \u2002x\u2003",
+  "options": {
+   "flags": [
+    "remove_extra_spaces"
+   ]
+  },
+  "input": "\u2002x\u2003",
+  "expected": "x"
+ },
+ {
+  "name": "extra spaces of every width: 全角\u3000空白",
+  "options": {
+   "flags": [
+    "remove_extra_spaces"
+   ]
+  },
+  "input": "全角\u3000空白",
+  "expected": "全角\u3000空白"
+ },
+ {
+  "name": "paragraphs split at any blank line: one⏎\u2003⏎two",
+  "options": {
+   "line_breaks": "paragraphs"
+  },
+  "input": "one\n\u2003\ntwo",
+  "expected": "one\n\ntwo"
+ },
+ {
+  "name": "paragraphs split at any blank line: one⏎\f⏎two",
+  "options": {
+   "line_breaks": "paragraphs"
+  },
+  "input": "one\n\f\ntwo",
+  "expected": "one\n\ntwo"
+ },
+ {
+  "name": "HTML table cells stay apart: <tr><td>a</td><td>b</td></tr>",
+  "options": {
+   "flags": [
+    "strip_html"
+   ]
+  },
+  "input": "<tr><td>a</td><td>b</td></tr>",
+  "expected": "a\tb\n"
+ },
+ {
+  "name": "HTML table cells stay apart: <th>a</th>⏎  <th class=x>b</th>",
+  "options": {
+   "flags": [
+    "strip_html"
+   ]
+  },
+  "input": "<th>a</th>\n  <th class=x>b</th>",
+  "expected": "a\tb"
+ },
+ {
+  "name": "HTML blocks stay apart: <section>a</section><section>b</section>",
+  "options": {
+   "flags": [
+    "strip_html"
+   ]
+  },
+  "input": "<section>a</section><section>b</section>",
+  "expected": "a\nb\n"
+ },
+ {
+  "name": "HTML blocks stay apart: <dt>k</dt><dd>v</dd>",
+  "options": {
+   "flags": [
+    "strip_html"
+   ]
+  },
+  "input": "<dt>k</dt><dd>v</dd>",
+  "expected": "k\nv\n"
+ },
+ {
+  "name": "HTML blocks stay apart: <h1>T</h1><title>x</title>y",
+  "options": {
+   "flags": [
+    "strip_html"
+   ]
+  },
+  "input": "<h1>T</h1><title>x</title>y",
+  "expected": "T\nx\ny"
+ },
+ {
+  "name": "HTML entities: It&rsquo;s &mdash; ok&hellip;",
+  "options": {
+   "flags": [
+    "strip_html"
+   ]
+  },
+  "input": "It&rsquo;s &mdash; ok&hellip;",
+  "expected": "It’s — ok…"
+ },
+ {
+  "name": "HTML entities: caf&eacute; &Uuml;ber &ntilde; &Ccedil;",
+  "options": {
+   "flags": [
+    "strip_html"
+   ]
+  },
+  "input": "caf&eacute; &Uuml;ber &ntilde; &Ccedil;",
+  "expected": "café Über ñ Ç"
+ },
+ {
+  "name": "HTML entities: &copy; &euro;5 &bull; &ldquo;x&rdquo;",
+  "options": {
+   "flags": [
+    "strip_html"
+   ]
+  },
+  "input": "&copy; &euro;5 &bull; &ldquo;x&rdquo;",
+  "expected": "© €5 • “x”"
+ },
+ {
+  "name": "HTML entities: &amp;lt; &bogus; &qacute;",
+  "options": {
+   "flags": [
+    "strip_html"
+   ]
+  },
+  "input": "&amp;lt; &bogus; &qacute;",
+  "expected": "&lt; &bogus; &qacute;"
+ },
+ {
+  "name": "punctuation never glues words: fast—and",
+  "options": {
+   "flags": [
+    "remove_punctuation"
+   ]
+  },
+  "input": "fast—and",
+  "expected": "fast and"
+ },
+ {
+  "name": "punctuation never glues words: either/or",
+  "options": {
+   "flags": [
+    "remove_punctuation"
+   ]
+  },
+  "input": "either/or",
+  "expected": "either or"
+ },
+ {
+  "name": "punctuation never glues words: wait...what",
+  "options": {
+   "flags": [
+    "remove_punctuation"
+   ]
+  },
+  "input": "wait...what",
+  "expected": "wait what"
+ },
+ {
+  "name": "punctuation never glues words: 1990–2000",
+  "options": {
+   "flags": [
+    "remove_punctuation"
+   ]
+  },
+  "input": "1990–2000",
+  "expected": "1990 2000"
+ },
+ {
+  "name": "punctuation never glues words: wait… what",
+  "options": {
+   "flags": [
+    "remove_punctuation"
+   ]
+  },
+  "input": "wait… what",
+  "expected": "wait what"
+ },
+ {
+  "name": "punctuation never glues words: a -- b",
+  "options": {
+   "flags": [
+    "remove_punctuation"
+   ]
+  },
+  "input": "a -- b",
+  "expected": "a  b"
+ },
+ {
+  "name": "punctuation never glues words: well-known it's",
+  "options": {
+   "flags": [
+    "remove_punctuation"
+   ]
+  },
+  "input": "well-known it's",
+  "expected": "wellknown its"
+ },
+ {
+  "name": "paraphrase of the: The majority of the users left.",
+  "options": {
+   "flags": [
+    "paraphrase"
+   ]
+  },
+  "input": "The majority of the users left.",
+  "expected": "Most of the users left."
+ },
+ {
+  "name": "paraphrase of the: a large number of our files",
+  "options": {
+   "flags": [
+    "paraphrase"
+   ]
+  },
+  "input": "a large number of our files",
+  "expected": "many of our files"
+ },
+ {
+  "name": "paraphrase of the: A number of these fail",
+  "options": {
+   "flags": [
+    "paraphrase"
+   ]
+  },
+  "input": "A number of these fail",
+  "expected": "Several of these fail"
+ },
+ {
+  "name": "paraphrase of the: a small number of the tests",
+  "options": {
+   "flags": [
+    "paraphrase"
+   ]
+  },
+  "input": "a small number of the tests",
+  "expected": "a few of the tests"
+ },
+ {
+  "name": "paraphrase of the: a great deal of the time",
+  "options": {
+   "flags": [
+    "paraphrase"
+   ]
+  },
+  "input": "a great deal of the time",
+  "expected": "much of the time"
+ },
+ {
+  "name": "paraphrase of the: the majority of users",
+  "options": {
+   "flags": [
+    "paraphrase"
+   ]
+  },
+  "input": "the majority of users",
+  "expected": "most users"
+ },
+ {
+  "name": "paraphrase a or an: a very good idea",
+  "options": {
+   "flags": [
+    "paraphrase"
+   ]
+  },
+  "input": "a very good idea",
+  "expected": "an excellent idea"
+ },
+ {
+  "name": "paraphrase a or an: A very important day",
+  "options": {
+   "flags": [
+    "paraphrase"
+   ]
+  },
+  "input": "A very important day",
+  "expected": "An essential day"
+ },
+ {
+  "name": "paraphrase a or an: a very tired man",
+  "options": {
+   "flags": [
+    "paraphrase"
+   ]
+  },
+  "input": "a very tired man",
+  "expected": "an exhausted man"
+ },
+ {
+  "name": "paraphrase a or an: a very surprised look",
+  "options": {
+   "flags": [
+    "paraphrase"
+   ]
+  },
+  "input": "a very surprised look",
+  "expected": "an amazed look"
+ },
+ {
+  "name": "paraphrase a or an: a very big dog",
+  "options": {
+   "flags": [
+    "paraphrase"
+   ]
+  },
+  "input": "a very big dog",
+  "expected": "a huge dog"
+ },
+ {
+  "name": "paraphrase keeps purchase as a noun: Thanks for your purchase.",
+  "options": {
+   "flags": [
+    "paraphrase"
+   ]
+  },
+  "input": "Thanks for your purchase.",
+  "expected": "Thanks for your purchase."
+ },
+ {
+  "name": "paraphrase keeps purchase as a noun: a purchase order",
+  "options": {
+   "flags": [
+    "paraphrase"
+   ]
+  },
+  "input": "a purchase order",
+  "expected": "a purchase order"
+ },
+ {
+  "name": "paraphrase keeps purchase as a noun: the purchase price",
+  "options": {
+   "flags": [
+    "paraphrase"
+   ]
+  },
+  "input": "the purchase price",
+  "expected": "the purchase price"
+ },
+ {
+  "name": "paraphrase purchase as a verb: I want to purchase it.",
+  "options": {
+   "flags": [
+    "paraphrase"
+   ]
+  },
+  "input": "I want to purchase it.",
+  "expected": "I want to buy it."
+ },
+ {
+  "name": "paraphrase purchase as a verb: Purchase it.",
+  "options": {
+   "flags": [
+    "paraphrase"
+   ]
+  },
+  "input": "Purchase it.",
+  "expected": "Buy it."
+ },
+ {
+  "name": "paraphrase purchase as a verb: You can purchase a ticket",
+  "options": {
+   "flags": [
+    "paraphrase"
+   ]
+  },
+  "input": "You can purchase a ticket",
+  "expected": "You can buy a ticket"
+ },
+ {
+  "name": "paraphrase purchase as a verb: They purchased it",
+  "options": {
+   "flags": [
+    "paraphrase"
+   ]
+  },
+  "input": "They purchased it",
+  "expected": "They bought it"
+ },
+ {
+  "name": "paraphrase purchase as a verb: We are able to purchase one",
+  "options": {
+   "flags": [
+    "paraphrase"
+   ]
+  },
+  "input": "We are able to purchase one",
+  "expected": "We can buy one"
+ },
+ {
+  "name": "paraphrase keeps negatives: It was not very good.",
+  "options": {
+   "flags": [
+    "paraphrase"
+   ]
+  },
+  "input": "It was not very good.",
+  "expected": "It was not very good."
+ },
+ {
+  "name": "paraphrase keeps negatives: It isn't very big",
+  "options": {
+   "flags": [
+    "paraphrase"
+   ]
+  },
+  "input": "It isn't very big",
+  "expected": "It isn't very big"
+ },
+ {
+  "name": "paraphrase keeps negatives: It isn’t very easy",
+  "options": {
+   "flags": [
+    "paraphrase"
+   ]
+  },
+  "input": "It isn’t very easy",
+  "expected": "It isn’t very easy"
+ },
+ {
+  "name": "paraphrase keeps negatives: Not a lot of people",
+  "options": {
+   "flags": [
+    "paraphrase"
+   ]
+  },
+  "input": "Not a lot of people",
+  "expected": "Not a lot of people"
+ },
+ {
+  "name": "paraphrase immediately: immediately after the meeting",
+  "options": {
+   "flags": [
+    "paraphrase"
+   ]
+  },
+  "input": "immediately after the meeting",
+  "expected": "right after the meeting"
+ },
+ {
+  "name": "paraphrase immediately: Call me immediately.",
+  "options": {
+   "flags": [
+    "paraphrase"
+   ]
+  },
+  "input": "Call me immediately.",
+  "expected": "Call me right away."
+ },
+ {
+  "name": "paraphrase immediately: immediately available",
+  "options": {
+   "flags": [
+    "paraphrase"
+   ]
+  },
+  "input": "immediately available",
+  "expected": "immediately available"
+ },
+ {
+  "name": "paraphrase set phrases: at the moment of impact",
+  "options": {
+   "flags": [
+    "paraphrase"
+   ]
+  },
+  "input": "at the moment of impact",
+  "expected": "at the moment of impact"
+ },
+ {
+  "name": "paraphrase set phrases: I am busy at the moment.",
+  "options": {
+   "flags": [
+    "paraphrase"
+   ]
+  },
+  "input": "I am busy at the moment.",
+  "expected": "I am busy right now."
+ },
+ {
+  "name": "paraphrase set phrases: a frequently asked question",
+  "options": {
+   "flags": [
+    "paraphrase"
+   ]
+  },
+  "input": "a frequently asked question",
+  "expected": "a frequently asked question"
+ },
+ {
+  "name": "paraphrase set phrases: a sufficient amount of water",
+  "options": {
+   "flags": [
+    "paraphrase"
+   ]
+  },
+  "input": "a sufficient amount of water",
+  "expected": "enough water"
+ },
+ {
+  "name": "paraphrase set phrases: a sufficient reason",
+  "options": {
+   "flags": [
+    "paraphrase"
+   ]
+  },
+  "input": "a sufficient reason",
+  "expected": "a sufficient reason"
+ },
+ {
+  "name": "paraphrase set phrases: Close the shop at the end of the day.",
+  "options": {
+   "flags": [
+    "paraphrase"
+   ]
+  },
+  "input": "Close the shop at the end of the day.",
+  "expected": "Close the shop at the end of the day."
+ },
+ {
+  "name": "paraphrase set phrases: At the end of the day, it works",
+  "options": {
+   "flags": [
+    "paraphrase"
+   ]
+  },
+  "input": "At the end of the day, it works",
+  "expected": "In the end, it works"
+ },
+ {
+  "name": "grammar then or than: See you later then.",
+  "options": {
+   "flags": [
+    "fix_grammar"
+   ]
+  },
+  "input": "See you later then.",
+  "expected": "See you later then."
+ },
+ {
+  "name": "grammar then or than: Is it better then?",
+  "options": {
+   "flags": [
+    "fix_grammar"
+   ]
+  },
+  "input": "Is it better then?",
+  "expected": "Is it better then?"
+ },
+ {
+  "name": "grammar then or than: Come later then we can talk",
+  "options": {
+   "flags": [
+    "fix_grammar"
+   ]
+  },
+  "input": "Come later then we can talk",
+  "expected": "Come later then we can talk"
+ },
+ {
+  "name": "grammar then or than: It is better then nothing",
+  "options": {
+   "flags": [
+    "fix_grammar"
+   ]
+  },
+  "input": "It is better then nothing",
+  "expected": "It is better than nothing"
+ },
+ {
+  "name": "grammar then or than: more then 5",
+  "options": {
+   "flags": [
+    "fix_grammar"
+   ]
+  },
+  "input": "more then 5",
+  "expected": "more than 5"
+ },
+ {
+  "name": "grammar could of course: You could of course leave",
+  "options": {
+   "flags": [
+    "fix_grammar"
+   ]
+  },
+  "input": "You could of course leave",
+  "expected": "You could of course leave"
+ },
+ {
+  "name": "grammar could of course: It must of course be paid",
+  "options": {
+   "flags": [
+    "fix_grammar"
+   ]
+  },
+  "input": "It must of course be paid",
+  "expected": "It must of course be paid"
+ },
+ {
+  "name": "grammar could of course: I could of come",
+  "options": {
+   "flags": [
+    "fix_grammar"
+   ]
+  },
+  "input": "I could of come",
+  "expected": "I could have come"
+ },
+ {
+  "name": "grammar loose: The screw is not loose.",
+  "options": {
+   "flags": [
+    "fix_grammar"
+   ]
+  },
+  "input": "The screw is not loose.",
+  "expected": "The screw is not loose."
+ },
+ {
+  "name": "grammar loose: It was never loose",
+  "options": {
+   "flags": [
+    "fix_grammar"
+   ]
+  },
+  "input": "It was never loose",
+  "expected": "It was never loose"
+ },
+ {
+  "name": "grammar loose: due to loose cables",
+  "options": {
+   "flags": [
+    "fix_grammar"
+   ]
+  },
+  "input": "due to loose cables",
+  "expected": "due to loose cables"
+ },
+ {
+  "name": "grammar loose: tie up to loose ends",
+  "options": {
+   "flags": [
+    "fix_grammar"
+   ]
+  },
+  "input": "tie up to loose ends",
+  "expected": "tie up to loose ends"
+ },
+ {
+  "name": "grammar loose: Do not loose hope",
+  "options": {
+   "flags": [
+    "fix_grammar"
+   ]
+  },
+  "input": "Do not loose hope",
+  "expected": "Do not lose hope"
+ },
+ {
+  "name": "grammar loose: You will never loose it",
+  "options": {
+   "flags": [
+    "fix_grammar"
+   ]
+  },
+  "input": "You will never loose it",
+  "expected": "You will never lose it"
+ },
+ {
+  "name": "grammar loose: I want to loose weight",
+  "options": {
+   "flags": [
+    "fix_grammar"
+   ]
+  },
+  "input": "I want to loose weight",
+  "expected": "I want to lose weight"
+ },
+ {
+  "name": "grammar revert back: revert back to the old version",
+  "options": {
+   "flags": [
+    "fix_grammar"
+   ]
+  },
+  "input": "revert back to the old version",
+  "expected": "revert to the old version"
+ },
+ {
+  "name": "grammar revert back: Please revert back.",
+  "options": {
+   "flags": [
+    "fix_grammar"
+   ]
+  },
+  "input": "Please revert back.",
+  "expected": "Please reply."
+ },
+ {
+  "name": "grammar pronoun i: an i5 and i18n",
+  "options": {
+   "flags": [
+    "fix_grammar"
+   ]
+  },
+  "input": "an i5 and i18n",
+  "expected": "an i5 and i18n"
+ },
+ {
+  "name": "grammar pronoun i: an i/o error",
+  "options": {
+   "flags": [
+    "fix_grammar"
+   ]
+  },
+  "input": "an i/o error",
+  "expected": "an i/o error"
+ },
+ {
+  "name": "grammar pronoun i: the -i flag",
+  "options": {
+   "flags": [
+    "fix_grammar"
+   ]
+  },
+  "input": "the -i flag",
+  "expected": "the -i flag"
+ },
+ {
+  "name": "grammar pronoun i: the i-th item",
+  "options": {
+   "flags": [
+    "fix_grammar"
+   ]
+  },
+  "input": "the i-th item",
+  "expected": "the i-th item"
+ },
+ {
+  "name": "grammar pronoun i: snake_i",
+  "options": {
+   "flags": [
+    "fix_grammar"
+   ]
+  },
+  "input": "snake_i",
+  "expected": "snake_i"
+ },
+ {
+  "name": "grammar pronoun i: so do i. i'm in (i think)",
+  "options": {
+   "flags": [
+    "fix_grammar"
+   ]
+  },
+  "input": "so do i. i'm in (i think)",
+  "expected": "so do I. I'm in (I think)"
+ },
+ {
+  "name": "grammar since: since a year ago",
+  "options": {
+   "flags": [
+    "fix_grammar"
+   ]
+  },
+  "input": "since a year ago",
+  "expected": "since a year ago"
+ },
+ {
+  "name": "grammar since: since 2 years",
+  "options": {
+   "flags": [
+    "fix_grammar"
+   ]
+  },
+  "input": "since 2 years",
+  "expected": "for 2 years"
+ },
+ {
+  "name": "humanize a or an: an intricate plan",
+  "options": {
+   "flags": [
+    "humanize"
+   ]
+  },
+  "input": "an intricate plan",
+  "expected": "a complex plan"
+ },
+ {
+  "name": "humanize a or an: A breathtaking view",
+  "options": {
+   "flags": [
+    "humanize"
+   ]
+  },
+  "input": "A breathtaking view",
+  "expected": "An amazing view"
+ },
+ {
+  "name": "humanize underscores: use underscores in names",
+  "options": {
+   "flags": [
+    "humanize"
+   ]
+  },
+  "input": "use underscores in names",
+  "expected": "use underscores in names"
+ },
+ {
+  "name": "humanize underscores: It underscores the need",
+  "options": {
+   "flags": [
+    "humanize"
+   ]
+  },
+  "input": "It underscores the need",
+  "expected": "It shows the need"
+ },
+ {
+  "name": "letters outside the rule lists do not crash: diſcuſs it",
+  "options": {
+   "flags": [
+    "humanize",
+    "fix_grammar",
+    "paraphrase"
+   ]
+  },
+  "input": "diſcuſs it",
+  "expected": "diſcuſs it"
+ },
+ {
+  "name": "letters outside the rule lists do not crash: İn order to",
+  "options": {
+   "flags": [
+    "humanize",
+    "fix_grammar",
+    "paraphrase"
+   ]
+  },
+  "input": "İn order to",
+  "expected": "İn order to"
+ },
+ {
+  "name": "letters outside the rule lists do not crash: ıs able to",
+  "options": {
+   "flags": [
+    "humanize",
+    "fix_grammar",
+    "paraphrase"
+   ]
+  },
+  "input": "ıs able to",
+  "expected": "ıs able to"
+ },
+ {
+  "name": "letters outside the rule lists do not crash: ſince 2 years",
+  "options": {
+   "flags": [
+    "humanize",
+    "fix_grammar",
+    "paraphrase"
+   ]
+  },
+  "input": "ſince 2 years",
+  "expected": "ſince 2 years"
+ },
+ {
+  "name": "unusual spaces are kept the same: a\u001f",
+  "options": {
+   "line_breaks": "remove"
+  },
+  "input": "a\u001f",
+  "expected": "a\u001f"
+ },
+ {
+  "name": "unusual spaces are kept the same: \ufeffa",
+  "options": {
+   "line_breaks": "remove"
+  },
+  "input": "\ufeffa",
+  "expected": "\ufeffa"
+ },
+ {
+  "name": "unusual spaces are kept the same: a\u0085",
+  "options": {
+   "line_breaks": "remove"
+  },
+  "input": "a\u0085",
+  "expected": "a\u0085"
+ },
+ {
+  "name": "unusual spaces are kept the same: \u3000a\u2028",
+  "options": {
+   "line_breaks": "remove"
+  },
+  "input": "\u3000a\u2028",
+  "expected": "a"
+ },
+ {
+  "name": "sort beyond the basic plane: 😀⏎\ue000",
+  "options": {
+   "sort": "az"
+  },
+  "input": "😀\n\ue000",
+  "expected": "\ue000\n😀"
+ },
+ {
+  "name": "numerals count as letters: Ⅷ x",
+  "options": {
+   "case": "sentence"
+  },
+  "input": "Ⅷ x",
+  "expected": "Ⅷ x"
+ },
+ {
+  "name": "sentence case i: YES I CAN. THE I/O PORT",
+  "options": {
+   "case": "sentence"
+  },
+  "input": "YES I CAN. THE I/O PORT",
+  "expected": "Yes I can. The i/o port"
+ }
+]
