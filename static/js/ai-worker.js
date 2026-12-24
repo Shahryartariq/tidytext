@@ -5,6 +5,8 @@
 import { env, pipeline } from "https://cdn.jsdelivr.net/npm/@huggingface/transformers@4.3.1/dist/transformers.min.js";
 
 const MODEL = "Felladrin/onnx-chatgpt_paraphraser_on_T5_base";
+// A fixed commit, so a change to that repository can't change what runs here.
+const REVISION = "4ec698d13cdf0a9d8d1315209b200f62346e7ed1";
 // A sentence ends at . ! or ? (plus closing quotes) followed by a space or the line end,
 // so "1.5" stays whole. Pieces ending in a common abbreviation are joined to the next one.
 const SENTENCES = /.*?[.!?]+["')\]”’]*(?:\s+|$)|.+$/g;
@@ -18,6 +20,7 @@ let model = null;
 function load() {
   const files = new Map();
   model ??= pipeline("text2text-generation", MODEL, {
+    revision: REVISION,
     dtype: "q8",
     device: "wasm",
     progress_callback: (event) => {
