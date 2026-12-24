@@ -1,7 +1,13 @@
 // Instant, in-browser cleaning. The server only formats text when JavaScript is off.
 // Load transforms.js with this file's ?v=<build id>, so a cached copy from an older deploy
 // can never run alongside the new page (it would silently ignore new options).
-const { MAX_OUTPUT_CHARS, OutputTooLarge, apply, details, humanize, stats } = await import(`./transforms.js${new URL(import.meta.url).search}`);
+const { MAX_OUTPUT_CHARS, OutputTooLarge, apply, details, humanize, normalizeNewlines, stats } = await import(
+  `./transforms.js${new URL(import.meta.url).search}`
+).catch((error) => {
+  // Nothing here works without it, so show the plain form that the server cleans (see theme.js).
+  document.documentElement.classList.remove("js");
+  throw error;
+});
 
 const MAX_CHARS = 200_000;
 const MAX_FILE_BYTES = 5 * 1024 * 1024;
@@ -19,6 +25,8 @@ if (form) {
   const toast = form.querySelector("[data-toast]");
   const errorBox = form.querySelector(".form-error");
   const exampleTag = form.querySelector("[data-example-tag]");
+  const undoButton = form.querySelector('[data-action="undo"]');
+  const announcer = form.querySelector("[data-announce]");
   const resetButton = form.querySelector('[data-action="reset"]');
   const copyButton = form.querySelector('[data-action="copy"]');
   const optionFields = [...form.querySelectorAll(".toolbar input, .toolbar select")];
@@ -125,8 +133,26 @@ if (form) {
   };
   const TOO_LARGE = `That replacement would make the text longer than ${fmt.format(MAX_OUTPUT_CHARS)} characters. Use a shorter replacement.`;
 
+  // Screen readers hear the new counts once typing pauses, not on every key.
+  let announceTimer = 0;
+  let loaded = false;
+  const announce = () => {
+    clearTimeout(announceTimer);
+    if (!loaded) return;
+    announceTimer = setTimeout(() => {
+      announcer.textContent = [...after.children].map((el) => el.textContent).join(", ");
+    }, 1000);
+  };
+
+  // Very long text is cleaned once typing pauses, so the page stays responsive.
+  let timer = 0;
+  let tooLarge = false;
   const update = () => {
+    clearTimeout(timer);
+    timer = 0;
+    tooLarge = false;
     errorBox?.remove();
+    announce();
     const options = readOptions();
     const a = stats(input.value);
     renderStats(before, a, a);
@@ -135,6 +161,7 @@ if (form) {
       cleaned = clean(options);
     } catch (error) {
       if (!(error instanceof OutputTooLarge)) throw error;
+      tooLarge = true;
       output.value = "";
       note("too-large", TOO_LARGE);
       renderDetails("", stats(""));
@@ -150,19 +177,23 @@ if (form) {
     if (resetButton) resetButton.hidden = !optionFields.some(isChanged);
   };
 
-  // The page opens with example text. Once the visitor brings their own, drop the label.
+  // The page opens with example text. Once the visitor brings their own, drop the label. They may
+  // have typed before this script arrived, or the browser may have restored their text on a reload.
   let showingExample = Boolean(exampleTag);
   const leaveExample = () => {
     showingExample = false;
     exampleTag?.remove();
   };
+  if (input.value !== input.defaultValue) leaveExample();
 
-  // Very long text: wait until typing pauses so the page stays responsive.
-  let timer = 0;
   const schedule = () => {
     clearTimeout(timer);
     if (input.value.length > 50_000) timer = setTimeout(update, 150);
     else update();
+  };
+  // Copy and download must not hand over the result from before the pause.
+  const finishTyping = () => {
+    if (timer) update();
   };
 
   // The toast doubles as the screen reader announcement; `quiet` announces without showing it.
@@ -174,17 +205,51 @@ if (form) {
     toastTimer = setTimeout(() => toast.classList.remove("is-visible"), 2400);
   };
 
-  const setInput = (text, message) => {
+  // Clear, Paste and opening a file replace everything in the box, so keep the old text for Undo.
+  let undoText = "";
+  const offerUndo = (text) => {
+    undoText = text;
+    undoButton.hidden = !text;
+  };
+
+  const replaceInput = (text) => {
+    const old = showingExample ? "" : input.value;
     leaveExample();
-    const trimmed = text.length > MAX_CHARS;
-    input.value = trimmed ? text.slice(0, MAX_CHARS) : text;
+    input.value = text;
+    offerUndo(old === input.value ? "" : old);
     update();
+  };
+
+  const undo = () => {
+    input.value = undoText;
+    offerUndo("");
+    update();
+    input.focus();
+    say("Your text is back");
+  };
+
+  const setInput = (raw, message) => {
+    const text = normalizeNewlines(raw);
+    const trimmed = text.length > MAX_CHARS;
+    // Don't cut an emoji in half: a lone first half is an invalid character.
+    const cut = /[\ud800-\udbff]/.test(text[MAX_CHARS - 1]) ? MAX_CHARS - 1 : MAX_CHARS;
+    replaceInput(trimmed ? text.slice(0, cut) : text);
     say(trimmed ? `Only the first ${fmt.format(MAX_CHARS)} characters were kept.` : message);
+  };
+
+  // Why there is nothing to copy or download, or "" when there is.
+  const nothingTo = (action) => {
+    if (output.value) return "";
+    if (tooLarge) return TOO_LARGE;
+    if (input.value) return `The result is empty, so there's nothing to ${action}.`;
+    return `Nothing to ${action} yet. Paste some text first.`;
   };
 
   let copyTimer = 0;
   const copy = async () => {
-    if (!output.value) return say("Nothing to copy yet. Paste some text first.");
+    finishTyping();
+    const problem = nothingTo("copy");
+    if (problem) return say(problem);
     try {
       await navigator.clipboard.writeText(output.value);
     } catch {
@@ -214,7 +279,9 @@ if (form) {
   };
 
   const download = () => {
-    if (!output.value) return say("Nothing to download yet. Paste some text first.");
+    finishTyping();
+    const problem = nothingTo("download");
+    if (problem) return say(problem);
     const url = URL.createObjectURL(new Blob([output.value], { type: "text/plain;charset=utf-8" }));
     const link = Object.assign(document.createElement("a"), { href: url, download: "tidytext.txt" });
     document.body.append(link);
@@ -225,9 +292,7 @@ if (form) {
   };
 
   const clear = () => {
-    leaveExample();
-    input.value = "";
-    update();
+    replaceInput("");
     input.focus();
   };
 
@@ -238,12 +303,28 @@ if (form) {
     file.type === "application/json" ||
     file.type === "";
 
+  // UTF-8 first. Windows also saves text as UTF-16 (marked by its first two bytes) and, in older
+  // programs, as Windows-1252, which is what's left when the bytes aren't valid UTF-8.
+  const decode = (buffer) => {
+    const [first, second] = new Uint8Array(buffer);
+    if (first === 0xff && second === 0xfe) return new TextDecoder("utf-16le").decode(buffer);
+    if (first === 0xfe && second === 0xff) return new TextDecoder("utf-16be").decode(buffer);
+    try {
+      return new TextDecoder("utf-8", { fatal: true }).decode(buffer);
+    } catch {
+      return new TextDecoder("windows-1252").decode(buffer);
+    }
+  };
+
+  let opening = 0;
   const openFile = async (file) => {
     if (!file) return;
+    const turn = ++opening;
     if (!looksLikeText(file)) return say("That file isn't plain text. Try a .txt, .csv or .md file.");
     if (file.size > MAX_FILE_BYTES) return say("That file is over 5 MB. Try a smaller one.");
     try {
-      const text = await file.text();
+      const text = decode(await file.arrayBuffer());
+      if (turn !== opening) return; // another file was opened in the meantime
       // A NUL character means a binary file (an image, a Word document) that slipped through.
       if (text.includes("\u0000")) return say("That file isn't plain text. Try a .txt, .csv or .md file.");
       setInput(text, `Opened ${file.name}`);
@@ -267,9 +348,14 @@ if (form) {
     aiProgress.hidden = !busy;
     if (fraction === null) aiProgress.removeAttribute("value");
     else aiProgress.value = Math.round(fraction * 100);
+    // A disabled or hidden button drops the keyboard focus, so hand it to the other one first.
+    const [from, to] = busy ? [aiButton, aiCancel] : [aiCancel, aiButton];
+    const focused = document.activeElement === from;
     aiButton.disabled = busy;
     aiCancel.hidden = !busy;
+    if (focused) to.focus();
   };
+  const AI_OFFLINE = "Check your connection and try again.";
 
   const stopAi = () => {
     worker?.terminate();
@@ -294,11 +380,15 @@ if (form) {
     worker.onmessage = ({ data }) => {
       if (run !== aiRun) return;
       if (data.type === "status") showAi(data.text);
+      else if (data.type === "download" && data.loaded >= data.total) showAi("Getting the AI model ready…");
       else if (data.type === "download")
         showAi(`Downloading the AI model: ${mb(data.loaded)} of ${mb(data.total)}`, { fraction: data.loaded / data.total });
       else if (data.type === "progress")
         showAi(`Paraphrasing sentence ${data.done} of ${data.total}…`, { fraction: data.done / data.total });
-      else if (data.type === "error") showAi(`The AI couldn't finish: ${data.message}`, { busy: false });
+      else if (data.type === "error")
+        showAi(/fetch|network/i.test(data.message) ? `The AI model couldn't be downloaded. ${AI_OFFLINE}` : `The AI couldn't finish: ${data.message}`, {
+          busy: false,
+        });
       else if (data.type === "result") {
         if (key !== aiKey(readOptions())) {
           showAi("Your text or options changed while the AI was working. Run it again.", { busy: false });
@@ -315,7 +405,7 @@ if (form) {
     worker.onerror = () => {
       worker?.terminate();
       worker = null;
-      showAi("The AI couldn't start. Check your connection and try again.", { busy: false });
+      showAi(`The AI couldn't start. ${AI_OFFLINE}`, { busy: false });
     };
     showAi("Starting the AI…");
     worker.postMessage({ id: run, text: prepared });
@@ -323,6 +413,7 @@ if (form) {
 
   input.addEventListener("input", () => {
     leaveExample();
+    offerUndo("");
     schedule();
     // The box stops accepting text at the limit, so say why instead of failing silently.
     if (input.value.length >= MAX_CHARS) say(`That's the ${fmt.format(MAX_CHARS)} character limit. Anything after it was left out.`);
@@ -363,28 +454,32 @@ if (form) {
     else if (action === "open") fileInput.click();
     else if (action === "download") download();
     else if (action === "clear") clear();
+    else if (action === "undo") undo();
     else if (action === "reset") resetOptions();
     else if (action === "ai") runAi();
     else if (action === "ai-cancel") stopAi();
   });
 
-  // Drag and drop a text file onto the input box.
+  // Drop a text file anywhere: outside a drop area the browser would leave the page to show the
+  // file, and the visitor's text would be gone.
+  const hasFiles = (event) => Boolean(event.dataTransfer?.types.includes("Files"));
   let dragDepth = 0;
-  inputPane.addEventListener("dragenter", (event) => {
-    if (![...event.dataTransfer.types].includes("Files")) return;
+  document.addEventListener("dragenter", (event) => {
+    if (!hasFiles(event)) return;
     event.preventDefault();
     dragDepth += 1;
     inputPane.classList.add("is-dropping");
   });
-  inputPane.addEventListener("dragover", (event) => {
-    if ([...event.dataTransfer.types].includes("Files")) event.preventDefault();
+  document.addEventListener("dragover", (event) => {
+    if (hasFiles(event)) event.preventDefault();
   });
-  inputPane.addEventListener("dragleave", () => {
+  document.addEventListener("dragleave", (event) => {
+    if (!hasFiles(event)) return;
     dragDepth = Math.max(0, dragDepth - 1);
     if (dragDepth === 0) inputPane.classList.remove("is-dropping");
   });
-  inputPane.addEventListener("drop", (event) => {
-    if (!event.dataTransfer.files.length) return;
+  document.addEventListener("drop", (event) => {
+    if (!hasFiles(event)) return;
     event.preventDefault();
     dragDepth = 0;
     inputPane.classList.remove("is-dropping");
@@ -392,4 +487,8 @@ if (form) {
   });
 
   update();
+  loaded = true;
 }
+
+// Tells theme.js that the buttons work, so it doesn't fall back to the server form.
+document.documentElement.dataset.ready = "";

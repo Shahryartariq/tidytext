@@ -680,7 +680,7 @@ export function normalizeOptions({ lineBreaks = "keep", textCase = "keep", flags
   };
 }
 
-const normalizeNewlines = (text) => text.replace(NEWLINES, "\n");
+export const normalizeNewlines = (text) => text.replace(NEWLINES, "\n");
 // Not trim(): it also removes U+FEFF, which the Python version treats as a character.
 const isSpace = (c) =>
   c === 32 || (c >= 9 && c <= 12) || c === 0xa0 || c === 0x1680 || (c >= 0x2000 && c <= 0x200a) ||

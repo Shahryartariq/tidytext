@@ -4,7 +4,7 @@
   "description": "Browser tests for TidyText's user flows. The site itself has no npm dependencies.",
   "type": "module",
   "scripts": {
-    "e2e": "node --test \"tests/e2e/*.test.mjs\""
+    "e2e": "node --test --test-concurrency=1 \"tests/e2e/*.test.mjs\""
   },
   "devDependencies": {
     "playwright": "1.65.1"
