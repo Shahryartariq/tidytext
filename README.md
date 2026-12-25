@@ -52,7 +52,7 @@ Text rarely survives being copied from one place to another. A PDF breaks every 
 
 TidyText fixes all of that in one place:
 
-1. **Paste** your text, open a `.txt` file, or drag one onto the page.
+1. **Paste** your text, open a `.txt` file, or drop one anywhere on the page.
 2. **Choose what to fix.** Combine as many options as you like; the clean version updates as you type.
 3. **Copy or download** the result.
 
@@ -61,15 +61,15 @@ A highlighted counter shows exactly what changed, for example `1,240 characters 
 | Problem | Fix in TidyText |
 | --- | --- |
 | Text from a PDF breaks at the end of every line | **Join lines, keep paragraphs** |
-| PDF splits words across lines ("infor- mation") | **Fix hyphenated words** |
-| Everything should be on one line | **Remove all line breaks** |
+| PDF splits words across lines ("infor- mation") | **Rejoin split words** |
+| Everything should be on one line | **Put everything on one line** |
 | Double spaces, tabs, spaces at line ends | **Remove extra spaces** |
 | Blank lines everywhere | **Remove empty lines** |
 | A list full of repeats | **Remove duplicate lines** |
 | A list in random order | **Sort lines** A to Z or Z to A (ignores case and accents) |
-| Curly quotes and long dashes break code or CSV | **Straight quotes** |
-| Copied HTML instead of text | **Remove HTML tags** (decodes entities, keeps line breaks) |
-| Zero-width spaces and soft hyphens break code or passwords | **Remove invisible characters** |
+| Curly quotes and long dashes break code or CSV | **Straighten curly quotes** |
+| Copied HTML instead of text | **Remove HTML tags** (decodes entities, keeps line breaks, puts a tab between table cells) |
+| Zero-width spaces and soft hyphens break code or passwords | **Remove invisible characters** (joined emoji and Persian, Urdu and Hindi words stay whole) |
 | Commas, quotes and dashes in the way | **Remove punctuation** (works in any language) |
 | A word needs changing everywhere | **Find and replace** (type `\n` for a new line) |
 | Caps lock was on | **Sentence case, lowercase, UPPERCASE, Title Case** |
@@ -83,12 +83,12 @@ A highlighted counter shows exactly what changed, for example `1,240 characters 
 - **19 tools, one page.** Every option can be combined, and each tool also has its own landing page such as `/fix-pdf-line-breaks/`, `/word-counter/`, `/paraphrasing-tool/` and `/ai-text-humanizer/`.
 - **Instant.** Cleaning runs in the browser as you type and stays responsive on long documents (up to 200,000 characters).
 - **Private.** Text and files are processed on your device. Nothing is uploaded, stored or logged.
-- **Works without JavaScript.** The same form falls back to the server, which runs an identical Python implementation.
-- **Input your way.** Paste button, open a text file, or drag and drop.
+- **Works without JavaScript.** If scripts are off or fail to load, the same form falls back to the server, which runs an identical Python implementation. The page says so next to the button.
+- **Input your way.** Paste button, open a text file, or drag and drop. Files from Windows Notepad in any encoding work, and Undo brings back text you cleared or replaced.
 - **Output your way.** Copy to clipboard or download as `.txt`.
 - **Light and dark themes**, automatic or chosen by the visitor.
-- **Responsive and accessible.** Works on phones, keyboard friendly, labelled controls, visible focus, screen-reader announcements and reduced-motion support.
-- **Fast.** No CSS or JavaScript frameworks, no web fonts, about 5 KB of HTML per page (gzipped), cached on the CDN.
+- **Responsive and accessible.** Works on phones, keyboard friendly, labelled controls, visible focus, screen-reader announcements, high contrast mode and reduced-motion support.
+- **Fast.** No CSS or JavaScript frameworks, two small self-hosted fonts, about 5 KB of HTML per page (gzipped), cached on the CDN.
 
 ## Languages and tech stack
 
@@ -97,9 +97,9 @@ A highlighted counter shows exactly what changed, for example `1,240 characters 
 | Language | Used for | Share of code |
 | --- | --- | --- |
 | **Python** | Django app, text transformations, tests, build scripts | ~48% |
-| **CSS** | All styling, themes and responsive layout (no framework) | ~28% |
-| **JavaScript** (ES modules) | In-browser cleaning, live updates, copy, paste, files, theme | ~13% |
-| **HTML** (Django templates) | Pages, forms and structured data | ~10% |
+| **CSS** | All styling, themes and responsive layout (no framework) | ~8% |
+| **JavaScript** (ES modules) | In-browser cleaning, live updates, copy, paste, files, theme, tests | ~36% |
+| **HTML** (Django templates) | Pages, forms and structured data | ~8% |
 
 **Stack**
 
@@ -126,12 +126,12 @@ flowchart LR
     B -- no --> S["Django view<br/>tools/transforms.py"]
     J --> R["Clean text + change counter"]
     S --> R
-    C["tools/tests/cases.json<br/>shared test cases"] -. tested against .-> J
+    C["tools/tests/*cases.json<br/>shared test cases"] -. tested against .-> J
     C -. tested against .-> S
 ```
 
-- The transformations exist twice, once in Python and once in JavaScript, and both are tested against the **same 59 cases**. So the instant browser result and the no-JavaScript fallback always match.
-- Options run in a fixed order: find and replace, HTML removal, invisible characters, quotes, hyphenation, grammar fixes, paraphrase, humanize, punctuation, line breaks, empty lines, spaces, sorting, letter case, then duplicates (last, so "Apple" and "apple" count as the same line after lowercasing).
+- The transformations exist twice, once in Python and once in JavaScript, and both are tested against the **same 168 cases** (109 with results written by hand). `make compare` also runs thousands of random texts through both and fails on any difference.
+- Options run in a fixed order: find and replace, HTML removal, split words, invisible characters, quotes, grammar fixes, paraphrase, humanize, punctuation, line breaks, empty lines, spaces, sorting, letter case, then duplicates (last, so "Apple" and "apple" count as the same line after lowercasing).
 - Pages are identical for every visitor (no cookies), so Vercel's CDN caches them. Most visits never reach Django.
 
 ## Getting started
@@ -142,6 +142,7 @@ flowchart LR
 git clone https://github.com/Shahryartariq/tidytext.git tidytext
 cd tidytext
 make install   # create .venv and install dependencies
+make env       # optional: a .env file for your own settings
 make dev       # http://localhost:8000
 ```
 
@@ -154,13 +155,14 @@ Run `make` on its own to see this list in your terminal.
 | `make install` | Create `.venv` and install dependencies |
 | `make env` | Create `.env` with a fresh secret key |
 | `make dev` | Development server with auto-reload |
-| `make serve` | Run like production locally, with Gunicorn |
+| `make serve` | Run like production locally, with Gunicorn (on Windows, Django's own server) |
 | `make test` | Python and JavaScript tests, including worst-case timing |
+| `make compare` | Clean random texts in Python and JavaScript and compare the results |
 | `make e2e` | Browser tests of the user flows against a running server |
 | `make audit` | Check runtime dependencies for known vulnerabilities |
 | `make lint` / `make format` | Check or fix code style with Ruff |
 | `make check` | Django's production deployment checks |
-| `make ci` | Lint, tests, deploy checks and audit (CI also runs `make e2e`) |
+| `make ci` | Lint, tests, comparison, deploy checks and audit (CI also runs `make e2e`) |
 | `make docker-build` | Build the production image |
 | `make docker-run` | Build and run the image on port 8000 |
 | `make up` / `make down` / `make logs` | Docker Compose |
@@ -172,18 +174,19 @@ Run `make` on its own to see this list in your terminal.
 ## Testing and quality
 
 ```bash
-make test    # 65 Python tests + 87 JavaScript tests (59 shared cases, worst-case timing)
+make test    # 76 Python tests + 196 JavaScript tests (168 shared cases, worst-case timing)
+make compare # 5,000 random texts, cleaned in Python and JavaScript
 make lint    # Ruff: style, bugs and security rules
 make check   # Django production checks (HTTPS, HSTS, secret key, ...)
 make audit   # pip-audit on the runtime dependencies
 
-# Browser tests of the main flows (copy, paste, files, options, theme, no-JavaScript fallback)
+# 53 browser tests: every flow, bad networks, file encodings, the AI worker, no JavaScript
 npm ci && npx playwright install chromium   # once
 make serve                                  # in another terminal
 make e2e
 ```
 
-GitHub Actions runs all of these on every push and pull request, runs the browser tests against the site served like production, then builds the Docker image and smoke-tests the running container. Actions are pinned to commit SHAs, and Dependabot proposes weekly updates. A release only publishes its Docker image if the tag matches `pyproject.toml` and the full CI passes on the tagged commit.
+GitHub Actions runs all of these on every push and pull request, repeats the Python tests on the versions that Vercel (3.12) and Docker (3.15) use, runs the browser tests against the site served like production, then builds the Docker image and smoke-tests the running container. Actions are pinned to commit SHAs, and Dependabot proposes weekly updates. A release only publishes its Docker image if the tag matches `pyproject.toml` and the full CI passes on the tagged commit.
 
 ## Deploy to Vercel
 
@@ -236,6 +239,7 @@ All settings come from environment variables. See [`.env.example`](.env.example)
 | `DJANGO_SECURE_SSL_REDIRECT` | `0` | Redirect HTTP to HTTPS (Vercel already does this) |
 | `DJANGO_HSTS_SECONDS` | `31536000` | HSTS max age in production |
 | `WEB_CONCURRENCY` | CPU based, max 4 | Gunicorn workers (Docker) |
+| `GUNICORN_THREADS` | `2` | Threads per Gunicorn worker (Docker) |
 
 ## Google Analytics
 
@@ -281,14 +285,17 @@ Details and how to report a problem: [SECURITY.md](SECURITY.md).
 ├── templates/              # Base layout, tool page, about, privacy, error pages
 ├── static/
 │   ├── css/app.css         # All styles, light and dark themes
+│   ├── fonts/              # Atkinson Hyperlegible (SIL Open Font License)
 │   ├── js/transforms.js    # Browser version of transforms.py
 │   ├── js/app.js           # Live updates, copy, paste, files, stats
-│   ├── js/theme.js         # Theme switcher
+│   ├── js/ai-worker.js     # Optional AI paraphraser, run in a worker
+│   ├── js/theme.js         # Theme switcher, and the fallback when scripts fail
 │   ├── js/analytics.js     # Optional Google Analytics loader
 │   └── img/                # Icons and social sharing card
 ├── tests/js/               # JavaScript tests (node --test)
 ├── tests/e2e/              # Browser tests of the user flows (Playwright)
-├── scripts/                # Test-case and image generators
+├── scripts/                # Test-case and image generators, Python and JavaScript comparison
+├── .claude/skills/         # How to change a cleaning rule, for Claude Code
 ├── Dockerfile, docker-compose.yml, gunicorn.conf.py
 ├── vercel.json
 └── Makefile
@@ -297,7 +304,7 @@ Details and how to report a problem: [SECURITY.md](SECURITY.md).
 ## Adding a tool
 
 1. Add a `Tool(...)` entry to `tools/catalog.py` with a slug, page copy and preset options.
-2. If it needs a new transformation, add it to both `tools/transforms.py` and `static/js/transforms.js`, add an example to `scripts/case_inputs.json`, then run `make cases` and `make test`.
+2. If it needs a new transformation, add it to both `tools/transforms.py` and `static/js/transforms.js`, write the results you expect into `tools/tests/expected_cases.json`, add an example to `scripts/case_inputs.json`, then run `make cases`, `make test` and `make compare`.
 
 The page, sitemap entry, footer link and structured data are created automatically.
 

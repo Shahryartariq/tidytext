@@ -22,23 +22,49 @@ export const MAX_FIND_CHARS = 1000;
 // it stops instead of building a result that would exhaust the browser's or the server's memory.
 export const MAX_OUTPUT_CHARS = 1_000_000;
 
+// One explicit whitespace set, identical in transforms.py, so counts and trimming always match.
 const WHITESPACE = " \\t\\n\\f\\v\\u00a0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000";
-const INVISIBLE = new RegExp(`[${[0x200b, 0x200c, 0x200d, 0x2060, 0xfeff, 0x00ad].map((c) => String.fromCharCode(c)).join("")}]`, "g");
+// Letters, plus numerals such as ½ and Ⅷ, as in the Python version.
+const LETTER = "[\\p{L}\\p{Nl}\\p{No}]";
+const LETTER_OR_DIGIT = "[\\p{L}\\p{N}]";
+// Never visible and never needed: zero-width space, word joiner and invisible operators, byte-order
+// mark, soft hyphen, Mongolian vowel separator, and the direction overrides and isolates that come
+// along with phone numbers copied from chat and contact apps.
+const INVISIBLE_CHARS = "\\u200b\\u2060-\\u2064\\ufeff\\u00ad\\u180e\\u202a-\\u202e\\u2066-\\u2069";
+// Zero-width joiners hold emoji such as "woman technologist" together and shape letters in Persian,
+// Urdu, Hindi and other scripts, so they stay between two of these characters.
+const JOINED = "\\u0600-\\u0eff\\u1000-\\u109f\\u1780-\\u18af\\ufb50-\\ufdff\\ufe70-\\ufefc\\ufe0f\\u2190-\\u2bff\\u{1f000}-\\u{1faff}";
+// Left-to-right and right-to-left marks place punctuation in right-to-left text, so they stay there.
+const RTL = "\\u0590-\\u08ff\\ufb1d-\\ufdff\\ufe70-\\ufefc";
+const INVISIBLE = new RegExp(
+  `[${INVISIBLE_CHARS}]|(?<![${JOINED}])[\\u200c\\u200d]|[\\u200c\\u200d](?![${JOINED}])` +
+    `|(?<![${RTL}])[\\u200e\\u200f](?![${RTL}])`,
+  "gu",
+);
 const NEWLINES = /\r\n|\r/g;
-const BLANK_LINE = /\n[ \t\u00a0]*\n/;
-const HORIZONTAL_SPACE = /[ \t\u00a0]+/g;
+const BLANK_LINE = new RegExp(`\\n[${WHITESPACE.replace("\\n", "")}]*\\n`);
+// Every width of space except the ideographic one (U+3000), which Chinese and Japanese text uses.
+const HORIZONTAL_SPACE = /[ \t\u00a0\u2000-\u200a\u202f\u205f]+/g;
 const WORD = new RegExp(`[^${WHITESPACE}]+`, "gu");
 const NON_SPACE = new RegExp(`[^${WHITESPACE}]`, "gu");
 const PUNCTUATION = /\p{P}/gu;
-const TITLE_START = /(^|[\s\-/(\[{"“‘])(\p{L})/gu;
+const TITLE_START = new RegExp(`(^|[${WHITESPACE}\\-/(\\[{"“‘])(${LETTER})`, "gu");
 // A sentence starts after a line break or after . ! ? and a space. The letter after a line break
 // is optional so that a long run of blank lines is consumed in one match: without that, every
 // line break in the run would rescan the rest of it (quadratic time on hostile input).
-const SENTENCE_START = /(\n[\s"'“‘(]*)(\p{L})?|([.!?]["'”’)]*\s+["'“‘(]*)(\p{L})/gu;
-const PRONOUN_I = /(?<!\p{L})i(?!\p{L}|\.e\.)/gu;
-const SENTENCE_END = /[.!?]+(?=[\s"'”’)]|$)/;
-const ALNUM = /[\p{L}\p{N}]/u;
-const HYPHEN_BREAK = /(\p{L})-[ \t]*\n[ \t]*(\p{L})/gu;
+const SENTENCE_START = new RegExp(
+  `(\\n[${WHITESPACE}"'“‘(]*)(${LETTER})?|([.!?]["'”’)]*[${WHITESPACE}]+["'“‘(]*)(${LETTER})`,
+  "gu",
+);
+// The word "I", but not the i in i5, i18n, i/o, -i, i-th, snake_i or i.e.
+const PRONOUN_I = new RegExp(`(?<!${LETTER})(?<![\\p{Nd}_\\-])i(?!${LETTER}|[\\p{Nd}_/\\-]|\\.e\\.)`, "gu");
+const SENTENCE_END = new RegExp(`[.!?]+(?=[${WHITESPACE}"'”’)]|$)`);
+const ALNUM = new RegExp(LETTER_OR_DIGIT, "u");
+// PDFs split words with a plain hyphen, a soft hyphen or a Unicode hyphen.
+const HYPHEN_BREAK = new RegExp(`(${LETTER})[\\-\\u00ad\\u2010][ \\t]*\\n[ \\t]*(${LETTER})`, "gu");
+// Dashes, slashes and dots that stand between two words without spaces: removing them would glue
+// the words together ("fast—and" → "fastand").
+const WORD_JOINT = new RegExp(`(?<=${LETTER_OR_DIGIT})(?:[\\u2013-\\u2015\\u2026/]+|\\.{2,})(?=${LETTER_OR_DIGIT})`, "gu");
 const ESCAPES = /\\(n|t|\\)/g;
 const QUOTES = {
   "‘": "'", "’": "'", "‚": "'", "‛": "'", "′": "'",
@@ -50,11 +76,67 @@ const QUOTE_CHARS = new RegExp(`[${Object.keys(QUOTES).join("")}]`, "g");
 // rescan the rest of the text. Comments and script/style blocks are removed by a linear scan
 // (see stripHtml) for the same reason.
 const HTML_BLOCK_OPEN = /<(script|style)\b[^<>]*>/gi;
-const HTML_BLOCK_CLOSE = { script: /<\/script\s*>/gi, style: /<\/style\s*>/gi };
-const HTML_BREAK = /<br\s*\/?>|<\/(?:p|div|li|h[1-6]|tr|blockquote|pre)\s*>/gi;
+const HTML_BLOCK_CLOSE = {
+  script: new RegExp(`</script[${WHITESPACE}]*>`, "gi"),
+  style: new RegExp(`</style[${WHITESPACE}]*>`, "gi"),
+};
+const HTML_BREAK = new RegExp(
+  `<br[${WHITESPACE}]*/?>|</(?:p|div|li|h[1-6]|tr|blockquote|pre|section|article|header|footer|dt|dd` +
+    `|figcaption|caption|title|option)[${WHITESPACE}]*>`,
+  "gi",
+);
+// Between two cells of a table row: a tab, so the text also pastes into a spreadsheet.
+const HTML_CELL = new RegExp(`</t[dh][${WHITESPACE}]*>[${WHITESPACE}]*(?=<t[dh][${WHITESPACE}>])`, "gi");
 const HTML_TAG = /<\/?[a-zA-Z][^<>]*>/g;
-const HTML_ENTITY = /&(#\d{1,7}|#x[0-9a-f]{1,6}|nbsp|amp|lt|gt|quot|apos);/gi;
-const NAMED_ENTITIES = { nbsp: "\u00a0", amp: "&", lt: "<", gt: ">", quot: '"', apos: "'" };
+const NAMED_ENTITIES = {
+  nbsp: "\u00a0",
+  amp: "&",
+  lt: "<",
+  gt: ">",
+  quot: '"',
+  apos: "'",
+  lsquo: "‘",
+  rsquo: "’",
+  sbquo: "‚",
+  ldquo: "“",
+  rdquo: "”",
+  bdquo: "„",
+  laquo: "«",
+  raquo: "»",
+  ndash: "–",
+  mdash: "—",
+  hellip: "…",
+  bull: "•",
+  middot: "·",
+  copy: "©",
+  reg: "®",
+  trade: "™",
+  deg: "°",
+  times: "×",
+  euro: "€",
+  pound: "£",
+  yen: "¥",
+  cent: "¢",
+  sect: "§",
+  shy: "\u00ad",
+  ensp: "\u2002",
+  emsp: "\u2003",
+  thinsp: "\u2009",
+};
+// &eacute; and friends: a letter plus one of these combining marks.
+const ACCENTS = {
+  grave: "\u0300",
+  acute: "\u0301",
+  circ: "\u0302",
+  tilde: "\u0303",
+  uml: "\u0308",
+  ring: "\u030a",
+  cedil: "\u0327",
+};
+const HTML_ENTITY = new RegExp(
+  `&(?:(#\\d{1,7}|#x[0-9a-f]{1,6}|${Object.keys(NAMED_ENTITIES).join("|")})|([a-z])(${Object.keys(ACCENTS).join("|")}));`,
+  "gi",
+);
 
 // Humanize: phrases that make text sound stiff or machine-written. Keys are lowercase with
 // straight apostrophes; they match any capitalisation and either apostrophe.
@@ -162,7 +244,11 @@ export const PLAIN_WORDS = {
   intricate: "complex",
   showcases: "shows",
   showcasing: "showing",
-  underscores: "shows",
+  "underscores the": "shows the",
+  "underscores that": "shows that",
+  "underscores how": "shows how",
+  "an intricate": "a complex",
+  "a breathtaking": "an amazing",
   pivotal: "key",
   vibrant: "lively",
   breathtaking: "amazing",
@@ -239,6 +325,7 @@ export const SLIPS_BEFORE_WORD = {
 
 // Paraphrase: hand-checked rewrites that keep the meaning in any sentence. Whole phrases
 // where possible; single words only when they have one clear sense.
+const DETERMINERS = ["the", "these", "those", "this", "my", "your", "his", "her", "its", "our", "their", "them", "us"];
 export const PARAPHRASES = {
   "is able to": "can",
   "are able to": "can",
@@ -268,7 +355,7 @@ export const PARAPHRASES = {
   "on a daily basis": "daily",
   "on a regular basis": "regularly",
   "as soon as possible": "right away",
-  "at the end of the day": "in the end",
+  "at the end of the day,": "in the end,",
   "in addition to": "besides",
   "as a result of": "because of",
   "as a result,": "because of this,",
@@ -313,7 +400,6 @@ export const PARAPHRASES = {
   "very angry": "furious",
   "very scared": "terrified",
   "very surprised": "amazed",
-  purchase: "buy",
   purchased: "bought",
   purchasing: "buying",
   assist: "help",
@@ -331,7 +417,18 @@ export const PARAPHRASES = {
   additional: "extra",
   frequently: "often",
   occasionally: "sometimes",
-  immediately: "right away",
+  "immediately after": "right after",
+  "immediately before": "right before",
+  "immediately following": "right after",
+  ...Object.fromEntries([...".,!?;:"].map((mark) => [`immediately${mark}`, `right away${mark}`])),
+  // "a" or "an" follows the new word.
+  "a very good": "an excellent",
+  "a very important": "an essential",
+  "a very tired": "an exhausted",
+  "a very surprised": "an amazed",
+  "a frequently": "an often",
+  "a sufficient amount of": "enough",
+  "a sufficient number of": "enough",
   inquire: "ask",
   inquired: "asked",
   regarding: "about",
@@ -344,13 +441,54 @@ export const PARAPHRASES = {
   modified: "changed",
   visualize: "picture",
   residence: "home",
+  // "the majority of users" → "most users", but "the majority of the users" → "most of the users".
+  ...Object.fromEntries(
+    Object.entries({
+      "the majority of": "most of",
+      "a large number of": "many of",
+      "a small number of": "a few of",
+      "a number of": "several of",
+      "a great deal of": "much of",
+    }).flatMap(([quantity, short]) => DETERMINERS.map((word) => [`${quantity} ${word}`, `${short} ${word}`])),
+  ),
+  // "purchase" is also a noun ("your purchase"), so it changes only where it must be a verb.
+  ...Object.fromEntries(
+    [
+      "to", "can", "could", "will", "would", "should", "may", "might", "must",
+      "you", "we", "they", "not", "don't", "can't", "cannot", "won't",
+    ].map((before) => [`${before} purchase`, `${before} buy`]),
+  ),
+  ...Object.fromEntries(
+    ["a", "an", "the", "it", "this", "these", "your"].map((after) => [`purchase ${after}`, `buy ${after}`]),
+  ),
+  "is able to purchase": "can buy",
+  "are able to purchase": "can buy",
+  "was able to purchase": "could buy",
+  "were able to purchase": "could buy",
 };
+// Left exactly as they are, because a rule above would change what they mean.
+const PARAPHRASE_KEEP = [
+  "not very",
+  "isn't very",
+  "aren't very",
+  "wasn't very",
+  "weren't very",
+  "never very",
+  "not a lot of",
+  "at the moment of",
+  "at the moment when",
+  "at the moment that",
+  "frequently asked",
+  "a frequently asked",
+  "a sufficient",
+  ...["a", "the", "this", "your", "my", "our", "their", "his", "her", "each"].map((word) => `${word} purchase`),
+];
 
 // Fix grammar undoes those slips, and a few more.
 export const COMPARATIVES = [
   "more", "less", "rather", "other", "fewer", "better", "worse", "greater", "larger", "bigger",
   "smaller", "higher", "lower", "faster", "slower", "longer", "shorter", "older", "younger",
-  "easier", "harder", "cheaper", "stronger", "earlier", "later",
+  "easier", "harder", "cheaper", "stronger", "earlier",
 ];
 export const GRAMMAR_FIXES = {
   dont: "don't",
@@ -387,8 +525,18 @@ export const GRAMMAR_FIXES = {
   "loose weight": "lose weight",
   "to loose": "to lose",
   "will loose": "will lose",
-  "not loose": "not lose",
-  "never loose": "never lose",
+  "do not loose": "do not lose",
+  "does not loose": "does not lose",
+  "did not loose": "did not lose",
+  "will not loose": "will not lose",
+  "would not loose": "would not lose",
+  "could not loose": "could not lose",
+  "should not loose": "should not lose",
+  "can not loose": "can not lose",
+  "cannot loose": "cannot lose",
+  "will never loose": "will never lose",
+  "would never loose": "would never lose",
+  "can never loose": "can never lose",
   "can loose": "can lose",
   "could loose": "could lose",
   "might loose": "might lose",
@@ -416,10 +564,22 @@ export const GRAMMAR_FIXES = {
   "cope up with": "cope with",
   "return back": "return",
   "reply back": "reply",
+  "revert back to": "revert to",
   "revert back": "reply",
   "explain me": "explain to me",
-  ...Object.fromEntries(COMPARATIVES.map((word) => [`${word} then`, `${word} than`])),
 };
+// Only before another word: "better then nothing", but not "Is it better then?".
+const THAN_FIXES = Object.fromEntries(COMPARATIVES.map((word) => [`${word} then`, `${word} than`]));
+// Left exactly as they are, because a rule above would break them.
+const GRAMMAR_KEEP = [
+  "could of course",
+  "would of course",
+  "should of course",
+  "must of course",
+  "might of course",
+  "to loose ends",
+  "due to loose",
+];
 // "your", "its" and "their" are right in "your car" but wrong in "your welcome", so these
 // change only before words that can't follow a possessive...
 export const SUBJECT_NEXT = [
@@ -441,45 +601,71 @@ export const CONTEXT_FIXES = {
   its: ["it's", ["been", "raining", "time", "better", "worse"]],
   their: ["they're", []],
 };
-const CLAUSE_END = "[ \\t]*(?:[.,!?;:)\\n]|(?![\\s\\S]))|[ \\t]+(?:at|with|for|now|too|enough|already|though)(?!\\p{L})";
-// "since 2 years" (South Asian) and "for 2 years" (standard).
-const DURATION = "[ \\t]+(?:[0-9]+|a|an|one|two|three|four|five|six|seven|eight|nine|ten|many|several)[ \\t]+(?:year|month|week|day|hour)s?(?!\\p{L})";
-const PHRASE_SPACE = /[ \t]+/g;
-const EM_DASH = /(?<=[^ \t\n])[ \t]*\u2014[ \t]*(?=[^ \t\n])/g;
 const escapeRegExp = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
-// One case-insensitive pattern for whole phrases, longest first, any apostrophe and spacing.
-function phrases(list, tail = "") {
-  const longestFirst = [...list].sort((a, b) => b.length - a.length);
-  const body = longestFirst
-    .map((p) => p.split(" ").map((w) => escapeRegExp(w).replaceAll("'", "['\u2019]")).join("[ \\t]+"))
-    .join("|");
-  return new RegExp(`(?<!\\p{L})(?:${body})(?!\\p{L})${tail}`, "giu");
+// A pattern for plain text in any capitals, with either apostrophe. Not the "i" flag: with "u" it
+// also matches letters such as ſ, which no table lists.
+const anyCase = (text) =>
+  [...text]
+    .map((c) => (/[a-z]/i.test(c) ? `[${c.toLowerCase()}${c.toUpperCase()}]` : c === "'" ? "['\u2019]" : escapeRegExp(c)))
+    .join("");
+const anyOf = (words) => words.map(anyCase).join("|");
+
+const CLAUSE_END =
+  "[ \\t]*(?:[.,!?;:)\\n]|$)|[ \\t]+(?:" +
+  `${anyOf(["at", "with", "for", "now", "too", "enough", "already", "though"])})(?!${LETTER})`;
+// "since 2 years" (South Asian) and "for 2 years" (standard). "since 2 years ago" is left alone.
+const AMOUNTS = ["a", "an", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "many", "several"];
+const DURATION =
+  `[ \\t]+(?:[0-9]+|${anyOf(AMOUNTS)})[ \\t]+(?:${anyOf(["year", "month", "week", "day", "hour"])})[sS]?` +
+  `(?!${LETTER})(?![ \\t]+${anyCase("ago")})`;
+const PHRASE_SPACE = /[ \t]+/g;
+const EM_DASH = /(?<=[^ \t\n])[ \t]*\u2014[ \t]*(?=[^ \t\n])/g;
+
+// Match any pattern that starts a word. `patterns` maps a first letter to what can follow it, so
+// the engine can skip to the next possible start instead of trying every phrase at every character.
+function wordStart(patterns) {
+  const first = [...patterns.keys()].map((c) => c + c.toUpperCase()).join("");
+  const rest = [...patterns].map(([c, tails]) => `(?<=[${c}${c.toUpperCase()}])(?:${tails.join("|")})`).join("|");
+  return `[${first}](?<!${LETTER}.)(?:${rest})`;
 }
 
-const FILLER = phrases(FILLER_PHRASES, "[ \\t]+(.?)");
+// One pattern for whole phrases, longest first, in any capitals, apostrophe and spacing.
+function phrases(list, tail = "") {
+  const patterns = new Map();
+  for (const phrase of [...list].sort((a, b) => b.length - a.length)) {
+    const words = phrase.slice(1).split(" ").map(anyCase).join("[ \\t]+");
+    if (!patterns.has(phrase[0])) patterns.set(phrase[0], []);
+    patterns.get(phrase[0]).push(words);
+  }
+  return new RegExp(`${wordStart(patterns)}(?!${LETTER})${tail}`, "gu");
+}
+
+const FILLER = phrases(FILLER_PHRASES, "[ \\t]+([^\\n]?)");
 const PLAIN = phrases(Object.keys(PLAIN_WORDS));
-const CONTRACTIBLE = phrases(Object.keys(CONTRACTIONS), "(?=[ \\t]+\\p{L})");
+const CONTRACTIBLE = phrases(Object.keys(CONTRACTIONS), `(?=[ \\t]+${LETTER})`);
 const SLIPPED = phrases(Object.keys(SLIPS));
-const SLIPPED_BEFORE_WORD = phrases(Object.keys(SLIPS_BEFORE_WORD), "(?=[ \\t]+(?!about(?!\\p{L}))\\p{L})");
-const FOR_DURATION = new RegExp(`(?<!\\p{L})for(?=${DURATION})`, "giu");
-const PARAPHRASABLE = phrases(Object.keys(PARAPHRASES));
-const FIXABLE = phrases(Object.keys(GRAMMAR_FIXES));
-const SINCE_DURATION = new RegExp(`(?<!\\p{L})since(?=${DURATION})`, "giu");
+const SLIPPED_BEFORE_WORD = phrases(
+  Object.keys(SLIPS_BEFORE_WORD),
+  `(?=[ \\t]+(?!${anyCase("about")}(?!${LETTER}))${LETTER})`,
+);
+const FOR_DURATION = phrases(["for"], `(?=${DURATION})`);
+const PARAPHRASABLE = phrases([...Object.keys(PARAPHRASES), ...PARAPHRASE_KEEP]);
+const FIXABLE = phrases([...Object.keys(GRAMMAR_FIXES), ...GRAMMAR_KEEP]);
+const THAN_FIXABLE = phrases(Object.keys(THAN_FIXES), `(?=[ \\t]+${LETTER_OR_DIGIT})`);
+const SINCE_DURATION = phrases(["since"], `(?=${DURATION})`);
 
 function context(word, extraNext) {
-  const nexts = [...SUBJECT_NEXT, ...extraNext].join("|");
   return (
-    `${word}(?=[ \\t]+(?:(?:${nexts})(?!\\p{L})|(?:${PREDICATES.join("|")})(?:${CLAUSE_END})` +
-    `|(?:${PREDICATES_BEFORE_TO.join("|")})[ \\t]+to(?!\\p{L})))`
+    `${anyCase(word.slice(1))}(?=[ \\t]+(?:(?:${anyOf([...SUBJECT_NEXT, ...extraNext])})(?!${LETTER})` +
+    `|(?:${anyOf(PREDICATES)})(?:${CLAUSE_END})` +
+    `|(?:${anyOf(PREDICATES_BEFORE_TO)})[ \\t]+${anyCase("to")}(?!${LETTER})))`
   );
 }
 
 const CONTEXTUAL = new RegExp(
-  `(?<!\\p{L})(?:${Object.entries(CONTEXT_FIXES)
-    .map(([word, [, extra]]) => context(word, extra))
-    .join("|")})`,
-  "giu",
+  wordStart(new Map(Object.entries(CONTEXT_FIXES).map(([word, [, extra]]) => [word[0], [context(word, extra)]]))),
+  "gu",
 );
 const CONTEXT_REPLACEMENTS = Object.fromEntries(Object.entries(CONTEXT_FIXES).map(([word, [fix]]) => [word, fix]));
 
@@ -494,14 +680,20 @@ export function normalizeOptions({ lineBreaks = "keep", textCase = "keep", flags
   };
 }
 
-const normalizeNewlines = (text) => text.replace(NEWLINES, "\n");
-const nonBlank = (line) => line.trim() !== "";
-const joinLines = (text) =>
-  text
-    .split("\n")
-    .filter(nonBlank)
-    .map((line) => line.trim())
-    .join(" ");
+export const normalizeNewlines = (text) => text.replace(NEWLINES, "\n");
+// Not trim(): it also removes U+FEFF, which the Python version treats as a character.
+const isSpace = (c) =>
+  c === 32 || (c >= 9 && c <= 12) || c === 0xa0 || c === 0x1680 || (c >= 0x2000 && c <= 0x200a) ||
+  c === 0x2028 || c === 0x2029 || c === 0x202f || c === 0x205f || c === 0x3000;
+const trim = (line) => {
+  let start = 0;
+  let end = line.length;
+  while (start < end && isSpace(line.charCodeAt(start))) start += 1;
+  while (end > start && isSpace(line.charCodeAt(end - 1))) end -= 1;
+  return line.slice(start, end);
+};
+const nonBlank = (line) => trim(line) !== "";
+const joinLines = (text) => text.split("\n").map(trim).filter(Boolean).join(" ");
 
 export const unescape = (value) => value.replace(ESCAPES, (_, c) => ({ n: "\n", t: "\t", "\\": "\\" })[c]);
 
@@ -521,7 +713,11 @@ export function findReplace(text, find, replace) {
   return text.split(needle).join(replacement);
 }
 
-function decodeEntity(match, raw) {
+function decodeEntity(match, raw, letter, accent) {
+  if (raw === undefined) {
+    const accented = (letter + ACCENTS[accent.toLowerCase()]).normalize("NFC");
+    return accented.length === 1 ? accented : match;
+  }
   const name = raw.toLowerCase();
   if (name in NAMED_ENTITIES) return NAMED_ENTITIES[name];
   const code = name.startsWith("#x") ? parseInt(name.slice(2), 16) : parseInt(name.slice(1), 10);
@@ -576,14 +772,15 @@ function stripBlocks(text) {
 export const stripHtml = (text) =>
   stripBlocks(stripComments(text))
     .replace(HTML_BREAK, "\n")
+    .replace(HTML_CELL, "\t")
     .replace(HTML_TAG, "")
     .replace(HTML_ENTITY, decodeEntity);
 
 export const removeInvisible = (text) => text.replace(INVISIBLE, "");
 export const straightenQuotes = (text) => text.replace(QUOTE_CHARS, (ch) => QUOTES[ch]);
 export const fixHyphenation = (text) =>
-  text.replace(HYPHEN_BREAK, (match, a, b) => (b !== b.toUpperCase() && b === b.toLowerCase() ? a + b : match));
-export const removePunctuation = (text) => text.replace(PUNCTUATION, "");
+  text.replace(HYPHEN_BREAK, (match, a, b) => (b === b.toLowerCase() && b !== b.toUpperCase() ? a + b : match));
+export const removePunctuation = (text) => text.replace(WORD_JOINT, " ").replace(PUNCTUATION, "");
 
 const phraseKey = (match) => match.toLowerCase().replace(PHRASE_SPACE, " ").replaceAll("’", "'");
 const isUpper = (s) => s === s.toUpperCase() && s !== s.toLowerCase();
@@ -598,7 +795,11 @@ function matchCase(source, replacement) {
 // Write new apostrophes the way the text already does.
 const apostropheOf = (text) => (text.includes("’") && !text.includes("'") ? "’" : "'");
 const swap = (pattern, table, text, apostrophe = "'") =>
-  text.replace(pattern, (match) => matchCase(match, table[phraseKey(match)]).replaceAll("'", apostrophe));
+  text.replace(pattern, (match) => {
+    const replacement = table[phraseKey(match)];
+    // Not in the table: one of the *_KEEP phrases.
+    return replacement === undefined ? match : matchCase(match, replacement).replaceAll("'", apostrophe);
+  });
 
 // Make text read like a person typed it: plain words, contractions, everyday slips.
 export function humanize(input) {
@@ -619,6 +820,7 @@ export const paraphrase = (text) => swap(PARAPHRASABLE, PARAPHRASES, text);
 export function fixGrammar(input) {
   const apostrophe = apostropheOf(input);
   let text = swap(FIXABLE, GRAMMAR_FIXES, input, apostrophe);
+  text = swap(THAN_FIXABLE, THAN_FIXES, text);
   text = swap(CONTEXTUAL, CONTEXT_REPLACEMENTS, text, apostrophe);
   text = text.replace(SINCE_DURATION, (match) => matchCase(match, "for"));
   return text.replace(PRONOUN_I, "I");
@@ -629,7 +831,7 @@ export const removeEmptyLines = (text) => text.split("\n").filter(nonBlank).join
 export const removeExtraSpaces = (text) =>
   text
     .split("\n")
-    .map((line) => line.replace(HORIZONTAL_SPACE, " ").trim())
+    .map((line) => trim(line.replace(HORIZONTAL_SPACE, " ")))
     .join("\n");
 
 export function removeDuplicateLines(text) {
@@ -645,7 +847,17 @@ export function removeDuplicateLines(text) {
     .join("\n");
 }
 
-const compare = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
+// Order by code point, as Python does. "<" compares UTF-16 units, which puts emoji before U+E000.
+const rank = (unit) => (unit < 0xd800 ? unit : unit < 0xe000 ? unit + 0x2000 : unit - 0x800);
+const compare = (a, b) => {
+  if (a === b) return 0;
+  const length = Math.min(a.length, b.length);
+  for (let i = 0; i < length; i += 1) {
+    const [x, y] = [a.charCodeAt(i), b.charCodeAt(i)];
+    if (x !== y) return rank(x) - rank(y);
+  }
+  return a.length - b.length;
+};
 const MARKS = /\p{M}/gu;
 // Alphabetical order that ignores case and accents: "apple", "Äpfel", "banana".
 const sortKey = (line) => {
@@ -685,9 +897,10 @@ export function apply(input, options) {
   let text = normalizeNewlines(input);
   text = findReplace(text, find, replace);
   if (flags.has("strip_html")) text = stripHtml(text);
+  // Before the invisible characters go: a soft hyphen at the end of a line marks a split word.
+  if (flags.has("fix_hyphenation")) text = fixHyphenation(text);
   if (flags.has("remove_invisible")) text = removeInvisible(text);
   if (flags.has("straighten_quotes")) text = straightenQuotes(text);
-  if (flags.has("fix_hyphenation")) text = fixHyphenation(text);
   if (flags.has("fix_grammar")) text = fixGrammar(text);
   if (flags.has("paraphrase")) text = paraphrase(text);
   if (flags.has("humanize")) text = humanize(text);
@@ -724,7 +937,7 @@ export function details(input) {
   return {
     characters_no_spaces: count(text, NON_SPACE),
     sentences: text.split(SENTENCE_END).filter((part) => ALNUM.test(part)).length,
-    paragraphs: text.split(BLANK_LINE).filter((part) => part.trim() !== "").length,
+    paragraphs: text.split(BLANK_LINE).filter((part) => nonBlank(part)).length,
     reading_seconds: Math.ceil((words * 60) / WORDS_PER_MINUTE_READING),
     speaking_seconds: Math.ceil((words * 60) / WORDS_PER_MINUTE_SPEAKING),
   };

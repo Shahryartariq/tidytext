@@ -8,6 +8,18 @@ from tools import transforms
 from tools.transforms import Options
 
 CASES = json.loads((Path(__file__).parent / "cases.json").read_text(encoding="utf-8"))
+EXPECTED_CASES = json.loads((Path(__file__).parent / "expected_cases.json").read_text(encoding="utf-8"))
+
+
+def build_options(opts: dict) -> Options:
+    return Options.build(
+        opts.get("line_breaks", "keep"),
+        opts.get("case", "keep"),
+        opts.get("flags", []),
+        opts.get("sort", "keep"),
+        opts.get("find", ""),
+        opts.get("replace", ""),
+    )
 
 
 class SharedCasesTests(SimpleTestCase):
@@ -16,19 +28,18 @@ class SharedCasesTests(SimpleTestCase):
     def test_cases(self):
         for case in CASES:
             with self.subTest(case["name"]):
-                opts = case["options"]
-                options = Options.build(
-                    opts.get("line_breaks", "keep"),
-                    opts.get("case", "keep"),
-                    opts.get("flags", []),
-                    opts.get("sort", "keep"),
-                    opts.get("find", ""),
-                    opts.get("replace", ""),
-                )
-                output = transforms.apply(case["input"], options)
+                output = transforms.apply(case["input"], build_options(case["options"]))
                 self.assertEqual(output, case["expected"])
                 self.assertEqual(asdict(transforms.stats(output)), case["stats"])
                 self.assertEqual(asdict(transforms.details(output)), case["details"])
+
+    def test_hand_written_cases(self):
+        """Unlike cases.json, these expected results are written by hand, never generated."""
+        for case in EXPECTED_CASES:
+            with self.subTest(case["name"]):
+                self.assertEqual(
+                    transforms.apply(case["input"], build_options(case["options"])), case["expected"]
+                )
 
 
 class OptionsTests(SimpleTestCase):
@@ -104,8 +115,13 @@ class HumanizeTests(SimpleTestCase):
                 *transforms.SLIPS,
                 *transforms.SLIPS_BEFORE_WORD,
             ],
-            "fix grammar covers every rule": [*transforms.GRAMMAR_FIXES, *context],
-            "paraphrase covers every phrase": list(transforms.PARAPHRASES),
+            "fix grammar covers every rule": [
+                *transforms.GRAMMAR_FIXES,
+                *transforms.GRAMMAR_KEEP,
+                *transforms.THAN_FIXES,
+                *context,
+            ],
+            "paraphrase covers every phrase": [*transforms.PARAPHRASES, *transforms.PARAPHRASE_KEEP],
         }
         for name, phrases in tables.items():
             # Each line is a phrase followed by "word" (or "next words" after a filler phrase).

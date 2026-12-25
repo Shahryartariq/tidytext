@@ -33,9 +33,29 @@ jobs:
       - run: make install PYTHON=python
       - run: make lint
       - run: make test
+      - run: make compare
       - run: make check
       - name: Audit dependencies for known vulnerabilities
         run: make audit
+
+  python-versions:
+    # 3.12 runs on Vercel and 3.15 in the Docker image; the job above uses 3.13.
+    name: Tests on Python ${{ matrix.python-version }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.12", "3.15"]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: ${{ matrix.python-version }}
+      - run: python -m pip install -r requirements.txt
+      - run: make test-py PY=python
 
   e2e:
     name: Browser flows

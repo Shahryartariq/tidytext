@@ -24,3 +24,9 @@ def duration(seconds: int) -> str:
         return f"{seconds} sec"
     minutes, rest = divmod(seconds, 60)
     return f"{minutes} min" if rest == 0 or minutes >= 10 else f"{minutes} min {rest} sec"
+
+
+@register.filter
+def textarea(text: str) -> str:
+    """Browsers drop the first line break in a <textarea>, so repeat it when the text starts with one."""
+    return f"\n{text}" if text.startswith("\n") else text

@@ -15,6 +15,8 @@ from tools import transforms
 from tools.catalog import COMMON_FAQS, HOME, TOOLS, TOOLS_BY_SLUG, Tool
 
 MAX_INPUT_CHARS = 200_000
+# How much of a post over the upload limit is read and thrown away, so that the answer arrives.
+MAX_DISCARDED_BYTES = 20 * 1024 * 1024
 
 # Google Search Console ownership check. Keep it live or the site loses verification.
 GOOGLE_VERIFICATION_FILE = "google4adfdcaade9a40a0.html"
@@ -121,6 +123,16 @@ def _structured_data(request: HttpRequest, tool: Tool, faqs, page_url: str) -> s
     return _json_ld(data)
 
 
+def _discard_body(request: HttpRequest) -> None:
+    """
+    Read what is left of the post. If the server closes a connection that still has unread data,
+    the browser shows "connection reset" instead of the page with the message.
+    """
+    left = MAX_DISCARDED_BYTES
+    while left > 0 and (chunk := request.read(64 * 1024)):
+        left -= len(chunk)
+
+
 def _options_from_post(request: HttpRequest) -> transforms.Options:
     return transforms.Options.build(
         request.POST.get("line_breaks", "keep"),
@@ -150,11 +162,13 @@ def tool_page(request: HttpRequest, slug: str = "") -> HttpResponse:
         # never stored or logged.
         try:
             options = _options_from_post(request)
-            text = request.POST.get("text", "")
+            # Browsers post a line break as \r\n but count it as one character in the box.
+            text = transforms.normalize_newlines(request.POST.get("text", ""))
         except (RequestDataTooBig, TooManyFieldsSent):
             # The body is over the upload limit: answer with the form and a clear message
             # instead of Django's bare "Bad Request" page.
             options, text, error, status = tool.options, "", too_long, 413
+            _discard_body(request)
         else:
             if len(text) > MAX_INPUT_CHARS:
                 error = too_long

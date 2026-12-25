@@ -3,7 +3,7 @@
 Planned features. Each one must keep TidyText's rules: free, private (text stays in the
 browser), and the same result from the Python and JavaScript versions.
 
-## Done (unreleased, on the `feat/humanizer` branch)
+## Done
 
 - [x] **Grammar check** (`/grammar-fixer/`, the "Fix grammar" option): fixes the slips people
   make when typing fast, especially in South Asian English: "your good" → "you're good",
@@ -30,6 +30,9 @@ browser), and the same result from the Python and JavaScript versions.
   [Paraphrase Database](http://paraphrase.org/) (CC BY, needs attribution).
 - [ ] Let the AI paraphraser offer more than one version of each sentence (beam search).
 - [ ] Use WebGPU for the AI model when the browser supports it, for faster rewrites.
+
+Larger ideas from the December 2026 audit, with effort estimates, are at the end of
+[AUDIT.md](AUDIT.md).
 
 ## Ruled out
 

@@ -28,6 +28,11 @@ def env_bool(name: str, default: bool = False) -> bool:
     return value.strip().lower() in {"1", "true", "yes", "on"}
 
 
+def env_int(name: str, default: int) -> int:
+    value = os.environ.get(name, "").strip()
+    return int(value) if value else default
+
+
 def env_list(name: str, default: str = "") -> list[str]:
     return [item.strip() for item in os.environ.get(name, default).split(",") if item.strip()]
 
@@ -58,8 +63,10 @@ APP_VERSION = __version__
 BUILD_ID = (os.environ.get("VERCEL_GIT_COMMIT_SHA") or os.environ.get("GIT_SHA") or APP_VERSION)[:12]
 
 # Public base URL, used for canonical links, the sitemap and social cards.
-# Falls back to the request's own host when unset.
-SITE_URL = os.environ.get("SITE_URL", "").rstrip("/")
+# Falls back to the request's own host when unset. A bare host name is taken as https.
+SITE_URL = os.environ.get("SITE_URL", "").strip().rstrip("/")
+if SITE_URL and "://" not in SITE_URL:
+    SITE_URL = f"https://{SITE_URL}"
 
 ALLOWED_HOSTS = env_list("DJANGO_ALLOWED_HOSTS", "localhost,127.0.0.1")
 ALLOWED_HOSTS += ["localhost", "127.0.0.1"]  # container health checks
@@ -147,7 +154,7 @@ if not STATIC_ROOT.exists():
 
 SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
 SECURE_SSL_REDIRECT = env_bool("DJANGO_SECURE_SSL_REDIRECT", default=False)
-SECURE_HSTS_SECONDS = int(os.environ.get("DJANGO_HSTS_SECONDS", "0" if DEBUG else "31536000"))
+SECURE_HSTS_SECONDS = env_int("DJANGO_HSTS_SECONDS", default=0 if DEBUG else 31536000)
 SECURE_HSTS_INCLUDE_SUBDOMAINS = env_bool("DJANGO_HSTS_INCLUDE_SUBDOMAINS", default=True)
 SECURE_HSTS_PRELOAD = env_bool("DJANGO_HSTS_PRELOAD", default=False)
 SECURE_CONTENT_TYPE_NOSNIFF = True

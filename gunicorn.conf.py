@@ -3,9 +3,10 @@
 import multiprocessing
 import os
 
-bind = f"0.0.0.0:{os.environ.get('PORT', '8000')}"
-workers = int(os.environ.get("WEB_CONCURRENCY", min(multiprocessing.cpu_count() * 2 + 1, 4)))
-threads = int(os.environ.get("GUNICORN_THREADS", "2"))
+# "or" rather than a default, so a variable that is set but blank also uses the default.
+bind = f"0.0.0.0:{os.environ.get('PORT') or '8000'}"
+workers = int(os.environ.get("WEB_CONCURRENCY") or min(multiprocessing.cpu_count() * 2 + 1, 4))
+threads = int(os.environ.get("GUNICORN_THREADS") or "2")
 timeout = 30
 graceful_timeout = 20
 keepalive = 5

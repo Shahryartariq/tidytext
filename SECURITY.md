@@ -11,7 +11,7 @@ you have a security report, without any details, and you'll be given a private w
 
 - **No stored data.** There is no database, no file uploads, no sessions and no user accounts.
   Text cleaned with JavaScript never leaves the browser. Text posted by the no-JavaScript
-  fallback is processed in memory and never saved or logged (Gunicorn logs paths only).
+  fallback (also shown, with a note, when the scripts fail to load) is processed in memory and never saved or logged (Gunicorn logs paths only).
 - **No cookies, so no CSRF surface.** The CSRF middleware is intentionally not used: the only
   form is a stateless formatter with no side effects and there are no credentials for an
   attacker to ride on. This also lets the CDN cache every page safely.
@@ -37,14 +37,15 @@ The page itself only runs TidyText's own scripts. Two optional features load out
 
 - **Paraphrase with AI** runs in a Web Worker, only after a visitor clicks its button. The
   worker imports a pinned version of Transformers.js from jsDelivr and downloads the model from
-  Hugging Face. The CSP allows jsDelivr only as a worker source, and the worker has no access
+  Hugging Face, pinned to one commit. The CSP allows jsDelivr only as a worker source, and the worker has no access
   to the page. The visitor's text is passed to the worker and processed on their device.
 - **Google Analytics** loads only when `GA_MEASUREMENT_ID` is set, from a static file so the
   CSP still forbids inline scripts. It never receives the text.
 
 ## Checks in CI
 
-Every change runs Ruff (including security rules), the Python and JavaScript test suites, the
+Every change runs Ruff (including security rules), the Python and JavaScript test suites, a
+comparison of the two on random texts, the
 worst-case timing tests, `pip-audit` against the runtime dependencies,
 `manage.py check --deploy`, browser tests of the main user flows, and a smoke test of the
 production Docker image. Workflow actions are pinned to commit SHAs, and Dependabot proposes

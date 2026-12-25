@@ -2,6 +2,16 @@
 
 ## [Unreleased]
 
+### Added
+- Undo, after Clear, Paste or opening a file replaces your text.
+- A text file can be dropped anywhere on the page. Outside the text box, the browser used to leave
+  the page to show the file, and your text was gone.
+- Text files saved by Windows programs in older encodings open with the right accents and quotes.
+- If the scripts can't load, the page falls back to the plain form that the server cleans, and
+  says so. Before, every button disappeared.
+- `make compare` cleans random texts in Python and JavaScript and fails on any difference. It is
+  part of `make ci`.
+
 ### Changed
 - Calmer, roomier layout. The options sit in a sidebar next to the text, grouped into Lines,
   Spaces and characters, and Wording, with plain checkboxes instead of a cloud of chips.
@@ -14,6 +24,28 @@
 - Links point to the renamed repository, github.com/Shahryartariq/tidytext.
 
 ### Fixed
+- Remove invisible characters keeps joined emoji such as 👩‍💻 whole, and the joiners that shape
+  Persian, Urdu and Hindi words. It now also removes the hidden direction marks that come with
+  copied phone numbers.
+- Paraphrase, Humanize and Fix grammar no longer write "most the users", "a excellent", "your buy"
+  or "could have course", and leave "your purchase", "is not loose" and "i5" as they are.
+- Rejoin split words handles the soft and Unicode hyphens that many PDFs use.
+- Remove extra spaces handles every width of space.
+- Remove punctuation leaves a space where a dash or slash joined two words.
+- Remove HTML tags puts a tab between table cells and decodes many more entities.
+- Copy and Download right after typing in a very long text give the new result, not the old one.
+- Text typed before the page finished loading is no longer treated as the example.
+- With JavaScript off, line breaks count once towards the limit and blank first lines stay.
+- With JavaScript off, a post over 4 MB gets the "too long" message instead of a "connection reset"
+  page.
+- Copy and Download say why there is nothing to copy when the result is empty or too long.
+- Paraphrase with AI says that the model is getting ready after the download, instead of looking
+  stuck, and explains a lost connection. The keyboard focus stays on its buttons.
+- The edges of checkboxes, lists and boxes are easier to see, and ticks show in Windows high
+  contrast mode. Screen readers hear the counts once after a pause instead of on every key.
+- The address bar on phones follows the theme button.
+- `make serve` works without a key and on Windows, and `make dev` and `make serve` read `.env`.
+- Blank numbers in the environment use the default, and a `SITE_URL` without `https://` works.
 - The word count panel now follows your text as you type. It only updated after a page reload.
 - The theme button switches between light and dark on the first click and shows a sun or moon.
   Before, the first click often changed nothing visible.
@@ -28,6 +60,7 @@
 - Opening a binary file renamed to .txt shows "That file isn't plain text" instead of garbage.
 
 ### Security
+- The AI model is pinned to one commit, so a change to its repository can't change what runs here.
 - Removing HTML tags and sentence case could take minutes on hostile input (for example 50,000
   copies of `<!--`), which let a single no-JavaScript request tie up a server worker and froze
   the browser tab. Both now run in linear time, and tests time every option against 200,000
@@ -40,6 +73,8 @@
   renamed repository.
 
 ### SEO and performance
+- Cleaning on the server takes about a third of the processor time on worst-case text.
+- The 404 page no longer names a canonical address, and the error page loads the current styles.
 - Vercel's per-deploy and per-branch addresses send `X-Robots-Tag: noindex`, and the sitemap
   always lists the public address, so search engines only index one copy of each page.
 - Static files are cached for a year (they're versioned per deploy), the bold font and the
@@ -47,6 +82,9 @@
 - Open Graph text no longer uses the old "in seconds" line.
 
 ### CI and releases
+- The Python tests also run on 3.12 (Vercel) and 3.15 (Docker).
+- 38 more browser tests: file encodings, drops, undo, limits, the AI worker, bad networks, screen
+  readers, contrast and high contrast mode. 109 more shared cases with results written by hand.
 - Pull request previews on Vercel crashed on every page ("DJANGO_SECRET_KEY is not set"),
   because the key is only set for Production. Previews now use a random key per instance
   (TidyText signs nothing, so that's safe); production still refuses to start without one.
